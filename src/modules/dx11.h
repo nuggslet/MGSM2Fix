@@ -1,10 +1,12 @@
 #pragma once
 
 #include "m2fixbase.h"
+#include "dx11_callbacks.h"
 
 #include <d3d11.h>
-#include <dxgi1_2.h>
+#include <d3d11_4.h>
 #include <d3dcompiler.h>
+#include <wrl/client.h>
 
 class DX11 : public M2FixBase
 {
@@ -26,62 +28,77 @@ public:
 
 	virtual void Load() override;
 
+	static bool RegisterCallbacks(DX11Callbacks::Callbacks callbacks)
+	{
+		if (Callbacks.Register(callbacks)) return true;
+		spdlog::error("[D3D11] Callbacks must be registered before the graphics device is created.");
+		return false;
+	}
 	static inline pD3DCompile D3DCompile = nullptr;
 
+	template<typename Install>
+	static bool HookImmediateDispatch(ID3D11DeviceContext *context, Install install)
+	{
+		Microsoft::WRL::ComPtr<ID3D11Multithread> multithread;
+		const HRESULT result = context->QueryInterface(IID_PPV_ARGS(&multithread));
+		if (FAILED(result))
+		{
+			spdlog::error("[D3D11] Could not hook multithread protection (HRESULT 0x{:08X}).",
+				static_cast<unsigned>(result));
+			return false;
+		}
+		Microsoft::WRL::ComPtr<ID3D11InputLayout> layout;
+		context->IAGetInputLayout(&layout);
+		struct Restore
+		{
+			ID3D11DeviceContext *Context;
+			ID3D11Multithread *Multithread;
+			ID3D11InputLayout *Layout;
+			BOOL Protected;
+			~Restore()
+			{
+				Multithread->SetMultithreadProtected(Protected);
+				Context->IASetInputLayout(Layout);
+			}
+		} restore { context, multithread.Get(), layout.Get(), multithread->GetMultithreadProtected() };
+		// Rebinding the same layout resolves lazy dispatch without changing pipeline state.
+		multithread->SetMultithreadProtected(FALSE);
+		context->IASetInputLayout(layout.Get());
+		bool installed = install.template operator()<0>();
+		multithread->SetMultithreadProtected(TRUE);
+		context->IASetInputLayout(layout.Get());
+		installed = install.template operator()<1>() && installed;
+		multithread->Enter();
+		struct Leave
+		{
+			ID3D11Multithread *Multithread;
+			~Leave() { Multithread->Leave(); }
+		} leave { multithread.Get() };
+		installed = install.template operator()<2>() && installed;
+		return installed;
+	}
+
+private:
+	static inline DX11Callbacks::Registry Callbacks;
+
 protected:
-	static void Upscale(ID3D11DeviceContext *pContext);
+	static bool HookDevice(ID3D11Device *device);
+	static bool HookContext(ID3D11DeviceContext *context);
+	template<class Context, unsigned Variant>
+	static bool HookContext(ID3D11DeviceContext *context, const char *label);
+	static bool HookSwapChain(IDXGISwapChain *swapChain);
+	static bool HookFactory(IDXGIFactory *factory);
 #if defined(M2FIX_USE_IMGUI)
 	static void Overlay(ID3D11DeviceContext *pContext);
 #endif
-
-	typedef struct
-	{
-		D3D11_PRIMITIVE_TOPOLOGY                PrimitiveTopology;
-		ID3D11InputLayout                       *InputLayout;
-		ID3D11Buffer                            *IndexBuffer;
-		DXGI_FORMAT                             IndexBufferFormat;
-		UINT                                    IndexBufferOffset;
-		std::vector<ID3D11RenderTargetView *>   RenderTargetViews;
-		ID3D11DepthStencilView                  *DepthStencilView;
-		std::vector<ID3D11Buffer *>             VertexBuffers;
-		std::vector<UINT>                       VertexStrides;
-		std::vector<UINT>                       VertexOffsets;
-		std::vector<D3D11_VIEWPORT>             Viewports;
-		std::vector<D3D11_RECT>                 ScissorRects;
-		ID3D11VertexShader                      *VertexShader;
-		std::vector<ID3D11SamplerState *>       VertexSamplers;
-		std::vector<ID3D11ShaderResourceView *> VertexShaderResources;
-		std::vector<ID3D11Buffer *>             VertexConstantBuffers;
-		ID3D11PixelShader                       *PixelShader;
-		std::vector<ID3D11SamplerState *>       PixelSamplers;
-		std::vector<ID3D11ShaderResourceView *> PixelShaderResources;
-		std::vector<ID3D11Buffer *>             PixelConstantBuffers;
-		ID3D11BlendState                        *BlendState;
-		FLOAT                                   BlendFactor[4];
-		UINT                                    BlendSampleMask;
-		ID3D11RasterizerState                   *RasterizerState;
-		ID3D11DepthStencilState                 *DepthStencilState;
-		UINT                                    DepthStencilRef;
-		UINT VertexCount;
-		UINT StartVertexLocation;
-		std::map<ID3D11RenderTargetView *, bool>     ClearRenderTargetViews;
-		std::map<ID3D11RenderTargetView *, FLOAT[4]> ColorRenderTargetViews;
-		std::map<ID3D11Buffer *, std::vector<unsigned char>> VertexConstantArchives;
-		std::map<ID3D11Buffer *, std::vector<unsigned char>> PixelConstantArchives;
-	} State;
-
-	static void Queue(ID3D11DeviceContext *pContext, std::deque<State> & states, UINT VertexCount = 0, UINT StartVertexLocation = 0);
-	static void Serve(ID3D11DeviceContext *pContext, std::deque<State> & states);
-
-#if defined(M2FIX_USE_IMGUI)
-	static BOOL WINAPI ShowWindow(
-		HWND hWnd,
-		int  nCmdShow
-	);
-#endif
+	static void RenderPresentOverlay(IDXGISwapChain *swapChain);
 
 	class Immediate {
 	public:
+		static HRESULT WINAPI Map(ID3D11DeviceContext *, ID3D11Resource *, UINT, D3D11_MAP, UINT,
+			D3D11_MAPPED_SUBRESOURCE *);
+		static void WINAPI Unmap(ID3D11DeviceContext *, ID3D11Resource *, UINT);
+		static void WINAPI CopyResource(ID3D11DeviceContext *, ID3D11Resource *, ID3D11Resource *);
 		static void WINAPI UpdateSubresource(
 			ID3D11DeviceContext *pContext,
 			ID3D11Resource      *pDstResource,
@@ -231,8 +248,38 @@ protected:
 		);
 	};
 
+	class SwapChain
+	{
+	public:
+		static HRESULT WINAPI Present(
+			IDXGISwapChain *swapChain, UINT syncInterval, UINT flags);
+		static HRESULT WINAPI Present1(
+			IDXGISwapChain1 *swapChain, UINT syncInterval, UINT presentFlags,
+			const DXGI_PRESENT_PARAMETERS *parameters);
+	};
+
+	class Factory
+	{
+	public:
+		static HRESULT WINAPI CreateSwapChain(
+			IDXGIFactory *factory, IUnknown *device, const DXGI_SWAP_CHAIN_DESC *desc,
+			IDXGISwapChain **swapChain);
+		static HRESULT WINAPI CreateSwapChainForHwnd(
+			IDXGIFactory2 *factory, IUnknown *device, HWND window,
+			const DXGI_SWAP_CHAIN_DESC1 *desc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreen,
+			IDXGIOutput *restrictToOutput, IDXGISwapChain1 **swapChain);
+	};
+
+	static HRESULT WINAPI CreateDXGIFactory(const IID &riid, void **factory);
+	static HRESULT WINAPI CreateDXGIFactory1(const IID &riid, void **factory);
+	static HRESULT WINAPI CreateDXGIFactory2(UINT flags, const IID &riid, void **factory);
+
 	class Deferred {
 	public:
+		static HRESULT WINAPI Map(ID3D11DeviceContext *, ID3D11Resource *, UINT, D3D11_MAP, UINT,
+			D3D11_MAPPED_SUBRESOURCE *);
+		static void WINAPI Unmap(ID3D11DeviceContext *, ID3D11Resource *, UINT);
+		static void WINAPI CopyResource(ID3D11DeviceContext *, ID3D11Resource *, ID3D11Resource *);
 		static void WINAPI UpdateSubresource(
 			ID3D11DeviceContext *pContext,
 			ID3D11Resource      *pDstResource,
@@ -384,6 +431,8 @@ protected:
 
 	class Device {
 	public:
+		static HRESULT WINAPI CreateBuffer(ID3D11Device *, const D3D11_BUFFER_DESC *,
+			const D3D11_SUBRESOURCE_DATA *, ID3D11Buffer **);
 		static HRESULT WINAPI CreateTexture2D(
 			ID3D11Device           *pDevice,
 			D3D11_TEXTURE2D_DESC   *pDesc,
@@ -445,56 +494,25 @@ protected:
 			D3D_FEATURE_LEVEL   *pFeatureLevel,
 			ID3D11DeviceContext **ppImmediateContext
 		);
-
-		static HRESULT WINAPI CreateDeviceAndSwapChain(
-			IDXGIAdapter               *pAdapter,
-			D3D_DRIVER_TYPE            DriverType,
-			HMODULE                    Software,
-			UINT                       Flags,
-			const D3D_FEATURE_LEVEL    *pFeatureLevels,
-			UINT                       FeatureLevels,
-			UINT                       SDKVersion,
-			const DXGI_SWAP_CHAIN_DESC *pSwapChainDesc,
-			IDXGISwapChain             **ppSwapChain,
-			ID3D11Device               **ppDevice,
-			D3D_FEATURE_LEVEL          *pFeatureLevel,
-			ID3D11DeviceContext        **ppImmediateContext
-		);
 	};
 
-	class Factory {
-	public:
-		static HRESULT WINAPI CreateSwapChainForHwnd(
-			IDXGIFactory2 *pFactory,
-			IUnknown *pDevice,
-			HWND hWnd,
-			const DXGI_SWAP_CHAIN_DESC1 *pDesc,
-			const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc,
-			IDXGIOutput *pRestrictToOutput,
-			IDXGISwapChain1 **ppSwapChain
-		);
-		static HRESULT WINAPI CreateSwapChain(
-			IDXGIFactory         *pFactory,
-			IUnknown             *pDevice,
-			DXGI_SWAP_CHAIN_DESC *pDesc,
-			IDXGISwapChain       **ppSwapChain
-		);
-	};
-
-	class SwapChain {
-	public:
-		static HRESULT WINAPI Present1(
-			IDXGISwapChain1 *pSwapChain,
-			UINT SyncInterval,
-			UINT Flags,
-			const DXGI_PRESENT_PARAMETERS *pPresentParameters
-		);
-		static HRESULT WINAPI Present(
-			IDXGISwapChain *pSwapChain,
-			UINT           SyncInterval,
-			UINT           Flags
-		);
-	};
+	virtual HRESULT WINAPI CreateBuffer(
+		HRESULT (WINAPI *function)(ID3D11Device *, const D3D11_BUFFER_DESC *, const D3D11_SUBRESOURCE_DATA *, ID3D11Buffer **),
+		ID3D11Device *device, const D3D11_BUFFER_DESC *desc, const D3D11_SUBRESOURCE_DATA *data, ID3D11Buffer **buffer
+	);
+	virtual HRESULT WINAPI Map(
+		HRESULT (WINAPI *function)(ID3D11DeviceContext *, ID3D11Resource *, UINT, D3D11_MAP, UINT, D3D11_MAPPED_SUBRESOURCE *),
+		ID3D11DeviceContext *context, ID3D11Resource *resource, UINT subresource, D3D11_MAP type,
+		UINT flags, D3D11_MAPPED_SUBRESOURCE *mapped
+	);
+	virtual void WINAPI Unmap(
+		void (WINAPI *function)(ID3D11DeviceContext *, ID3D11Resource *, UINT),
+		ID3D11DeviceContext *context, ID3D11Resource *resource, UINT subresource
+	);
+	virtual void WINAPI CopyResource(
+		void (WINAPI *function)(ID3D11DeviceContext *, ID3D11Resource *, ID3D11Resource *),
+		ID3D11DeviceContext *context, ID3D11Resource *destination, ID3D11Resource *source
+	);
 
 	virtual void WINAPI UpdateSubresource(
 		void (WINAPI *pFunction)(
@@ -887,85 +905,28 @@ protected:
 		ID3D11DeviceContext **ppImmediateContext
 	);
 
-	virtual HRESULT WINAPI CreateDeviceAndSwapChain(
-		HRESULT (WINAPI *pFunction)(
-			IDXGIAdapter               *pAdapter,
-			D3D_DRIVER_TYPE            DriverType,
-			HMODULE                    Software,
-			UINT                       Flags,
-			const D3D_FEATURE_LEVEL    *pFeatureLevels,
-			UINT                       FeatureLevels,
-			UINT                       SDKVersion,
-			const DXGI_SWAP_CHAIN_DESC *pSwapChainDesc,
-			IDXGISwapChain             **ppSwapChain,
-			ID3D11Device               **ppDevice,
-			D3D_FEATURE_LEVEL          *pFeatureLevel,
-			ID3D11DeviceContext        **ppImmediateContext
-		),
-		IDXGIAdapter               *pAdapter,
-		D3D_DRIVER_TYPE            DriverType,
-		HMODULE                    Software,
-		UINT                       Flags,
-		const D3D_FEATURE_LEVEL    *pFeatureLevels,
-		UINT                       FeatureLevels,
-		UINT                       SDKVersion,
+	static HRESULT WINAPI CreateDeviceAndSwapChain(
+		IDXGIAdapter *pAdapter,
+		D3D_DRIVER_TYPE DriverType,
+		HMODULE Software,
+		UINT Flags,
+		const D3D_FEATURE_LEVEL *pFeatureLevels,
+		UINT FeatureLevels,
+		UINT SDKVersion,
 		const DXGI_SWAP_CHAIN_DESC *pSwapChainDesc,
-		IDXGISwapChain             **ppSwapChain,
-		ID3D11Device               **ppDevice,
-		D3D_FEATURE_LEVEL          *pFeatureLevel,
-		ID3D11DeviceContext        **ppImmediateContext
-	);
-
-	static void HookFactory(ID3D11Device *pDevice);
-	static void HookPresent(IDXGISwapChain *pSwapChain);
-
-	virtual HRESULT WINAPI CreateSwapChain(
-		HRESULT (WINAPI *pFunction)(
-			IDXGIFactory         *pFactory,
-			IUnknown             *pDevice,
-			DXGI_SWAP_CHAIN_DESC *pDesc,
-			IDXGISwapChain       **ppSwapChain
-		),
-		IDXGIFactory         *pFactory,
-		IUnknown             *pDevice,
-		DXGI_SWAP_CHAIN_DESC *pDesc,
-		IDXGISwapChain       **ppSwapChain
-	);
-
-	virtual HRESULT WINAPI Present(
-		HRESULT (WINAPI *pFunction)(
-			IDXGISwapChain *pSwapChain,
-			UINT           SyncInterval,
-			UINT           Flags
-		),
-		IDXGISwapChain *pSwapChain,
-		UINT           SyncInterval,
-		UINT           Flags
-	);
+		IDXGISwapChain **ppSwapChain,
+		ID3D11Device **ppDevice,
+		D3D_FEATURE_LEVEL *pFeatureLevel,
+		ID3D11DeviceContext **ppImmediateContext);
 
 public:
 	static inline ID3D11Device        *Device           = nullptr;
 	static inline ID3D11DeviceContext *ImmediateContext = nullptr;
 	static inline ID3D11DeviceContext *DeferredContext  = nullptr;
-	static inline IDXGISwapChain      *SwapChain        = nullptr;
 
-	static inline ID3D11VertexShader *upscalerVertexShader = nullptr;
-	static inline ID3D11PixelShader  *upscalerPixelShader  = nullptr;
-	static inline ID3DBlob           *upscalerVertexBlob   = nullptr;
-	static inline ID3DBlob           *upscalerPixelBlob    = nullptr;
-	static inline ID3D11SamplerState *upscalerSampler      = nullptr;
-
-	static inline std::vector<ID3D11Texture2D *> texVram = {};
-	static inline std::vector<ID3D11Texture2D *> texVramRemastered = {};
-	static inline std::map<ID3D11Texture2D *,          ID3D11ShaderResourceView *> srvVram = {};
-	static inline std::map<ID3D11ShaderResourceView *, ID3D11ShaderResourceView *> srvVramRemastered = {};
-	static inline std::map<ID3D11ShaderResourceView *, ID3D11RenderTargetView *>   rtvVramRemastered = {};
-	static inline D3D11_TEXTURE2D_DESC descVramRemastered = {};
-
-	static inline bool upscalerDisabled = true;
-	static inline bool overlayDisabled  = true;
-
-	static inline std::map<ID3D11Buffer *, std::vector<unsigned char>> Buffers = {};
-
-	static inline std::deque<State> upscalerDraws = {};
+	static inline bool loaded = false;
+	static inline bool overlayDisabled = true;
+	static inline thread_local bool overlayRendering = false;
+	static inline ID3D11DeviceContext *overlayContext = nullptr;
+	static inline bool swapChainHooked = false;
 };

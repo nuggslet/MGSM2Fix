@@ -1,6 +1,279 @@
 #include "mgs1.h"
 #include "psx.h"
 #include "sqhook.h"
+#include "sqinput.h"
+#include "sqinputhub.h"
+#include "mgs1_patch_options.h"
+#include "mgs1_font.h"
+#include "ketchup_image.h"
+#include "mgs1_official_patches.h"
+#include "mgs1_first_person.h"
+
+namespace MGS1PAL60
+{
+#ifdef _WIN64
+    namespace
+    {
+        struct Console
+        {
+            void *methods;
+            void *architecture;
+            struct Wrapper { M2_EmuPSX *machine; } *emulator;
+            unsigned char reserved[0xE8 - 3 * sizeof(void *)];
+            unsigned char palPacing;
+        };
+        static_assert(offsetof(Console, emulator) == 0x10);
+        static_assert(offsetof(Console, palPacing) == 0xE8);
+
+        thread_local Console *Initializing = nullptr;
+
+        void WriteByte(M2_EmuPSX *machine, unsigned address, unsigned char value)
+        {
+            if (address == MovieFlagAddress && value) {
+                try {
+                    const auto ram = std::span(static_cast<unsigned char *>(machine->MemoryDRAM), 0x200000);
+                    if (const auto *profile = Find(ram)) {
+                        const auto pc = machine->DevR3000->PC0;
+                        // HD-only credits are owned by roll.c, not the movie subtitle actor.
+                        if ((pc & 0x1FFFFFFF) != profile->creditsMovie)
+                            ConvertMovieClock(ram, *profile, pc);
+                    }
+                } catch (const std::runtime_error &error) {
+                    spdlog::critical("[MGS 1] [PAL60] Cannot apply 60 Hz timing to this movie: {}. The game will now close.", error.what());
+                    std::terminate();
+                }
+            }
+            M2Hook::GetInstance().Invoke<void>(WriteByte, machine, address, value);
+        }
+
+        void Initialize(Console *console, void *rom, unsigned size)
+        {
+            if (Initializing) {
+                spdlog::critical("[MGS 1] [PAL60] Unexpected repeated game startup. The game will now close.");
+                std::terminate();
+            }
+            Initializing = console;
+            struct Scope {
+                ~Scope() { Initializing = nullptr; }
+            } scope;
+            M2Hook::GetInstance().Invoke<void>(Initialize, console, rom, size);
+
+            auto *machine = console->emulator->machine;
+            const auto ram = std::span(static_cast<unsigned char *>(machine->MemoryDRAM), 0x200000);
+            if (const auto *profile = Find(ram)) {
+                try {
+                    PreflightClock(ram, *profile);
+                    PreflightStream(ram, *profile);
+                } catch (const std::runtime_error &error) {
+                    spdlog::critical("[MGS 1] [PAL60] Game timing changed unexpectedly during startup: {}. The game will now close.", error.what());
+                    std::terminate();
+                }
+                const auto clock = ConvertedClock(*profile);
+                if (std::memcmp(ram.data() + profile->clock, clock.data(), sizeof(clock))
+                    || !MatchesStream(ram, *profile, true)
+                    || console->palPacing || machine->DevRTC->SourceStep != NTSCSourceStep
+                    || machine->DevSPU->FrameRateDenominator != 1000) {
+                    spdlog::critical("[MGS 1] [PAL60] 60 Hz timing was lost during startup. The game will now close.");
+                    std::terminate();
+                }
+                spdlog::info("[MGS 1] [PAL60] Enabled for {}: the game runs at 60 Hz.", profile->region);
+                spdlog::debug("[MGS 1] [PAL60] 735 audio samples/frame; PAL content and save-clock units retained.");
+            } else {
+                spdlog::info("[MGS 1] [PAL60] Skipped: this disc is not a supported PAL release.");
+            }
+        }
+    }
+#endif
+
+    void Load()
+    {
+        if (!M2Config::bGamePAL60) return;
+#ifdef _WIN64
+        const auto initialize = M2Hook::GetInstance().Find(
+            "48 89 5C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 "
+            "81 EC ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 "
+            "89 84 24 ?? ?? ?? ?? 48 83 B9 90 00 00 00 10",
+            0, "[MGS 1] [PAL60] EmuConsole::Initialize");
+        if (!initialize
+            || !M2Hook::GetInstance().Hook(reinterpret_cast<void *>(initialize),
+                Initialize, "[MGS 1] [PAL60] EmuConsole::Initialize")
+            || !M2Hook::GetInstance().Hook(
+                "40 57 48 83 EC 20 8D 82 00 00 80 E0 41 8B F8 4C "
+                "8B C9 3D FF 03 00 00 77 14 48 8B 41 30",
+                0, WriteByte, "[MGS 1] [PAL60] Movie activation")) {
+            spdlog::critical("[MGS 1] [PAL60] Cannot enable: a required game hook was not found. The game will now close.");
+            std::terminate();
+        }
+#else
+        spdlog::critical("[MGS 1] [PAL60] Requires the 64-bit Master Collection game. The game will now close.");
+        std::terminate();
+#endif
+    }
+
+    void OnBoot(M2_EmuR3000 *cpu)
+    {
+        if (!M2Config::bGamePAL60) return;
+#ifdef _WIN64
+        auto *machine = cpu->Bus->Machine;
+        try {
+            const auto ram = std::span(static_cast<unsigned char *>(machine->MemoryDRAM),
+                static_cast<size_t>(machine->ImageDRAM[2]));
+            const auto *profile = Find(ram);
+            if (!profile) return;
+            unsigned char pacing = 0;
+            if (!Initializing && (machine->DevRTC->SourceStep != NTSCSourceStep
+                || machine->DevSPU->FrameRateDenominator != 1000))
+                throw std::runtime_error("PAL60 boot occurred outside the timing initialization hook");
+            Convert(ram, *profile, Initializing ? Initializing->palPacing : pacing,
+                *machine->DevRTC, *machine->DevSPU);
+        } catch (const std::runtime_error &error) {
+            spdlog::critical("[MGS 1] [PAL60] Cannot start this disc with 60 Hz timing: {}. The game will now close.", error.what());
+            std::terminate();
+        }
+#endif
+    }
+}
+
+bool MGS1::EPIOnCommandCPU(std::any cpu, int cmd, unsigned int **)
+{
+    if (cmd == 6) MGS1PAL60::OnBoot(std::any_cast<M2_EmuR3000 *>(cpu));
+    return true;
+}
+
+bool MGS1::SQFilterRamPatch(const std::filesystem::path &image, uint32_t offset, size_t size)
+{
+    try {
+        const auto *record = KetchupNative::OfficialPatch(image, true, offset, {}, size);
+        return record && !MGS1Official::Enabled(M2Config::mOfficialPatches, *record);
+    } catch (const std::runtime_error &error) {
+        spdlog::critical("[MGS 1] Cannot apply official patch settings: {}. The game will now close.", error.what());
+        std::terminate();
+    } catch (const std::logic_error &error) {
+        spdlog::critical("[MGS 1] Cannot apply official patch settings: {}. The game will now close.", error.what());
+        std::terminate();
+    }
+}
+
+bool MGS1::SQFilterTexturePatch(unsigned id)
+{
+    if (MGS1OfficialTextures::Enabled(M2Config::mOfficialTextures, id)) return false;
+
+    const auto group = MGS1OfficialTextures::Classify(id);
+    static std::array<bool, MGS1OfficialTextures::Keys.size()> reported {};
+    const auto index = static_cast<size_t>(group);
+    if (!reported[index]) {
+        reported[index] = true;
+        spdlog::debug("[MGS 1] Filtering official texture group {} (first ID 0x{:x}).",
+            MGS1OfficialTextures::Keys[index], id);
+    }
+    return true;
+}
+
+bool MGS1::SQFilterCdRomPatch(const std::filesystem::path &image, uint64_t offset,
+    std::span<const unsigned char> bytes, std::string_view file)
+{
+    try
+    {
+        const auto *record = KetchupNative::OfficialPatch(image, false, static_cast<uint32_t>(offset), file, bytes.size());
+        if (record && !MGS1Official::Enabled(M2Config::mOfficialPatches, *record)) return true;
+        if (!M2Config::bPatchesDisableFont || bytes.size() != 1 || !Ketchup::FindMGS1Disc(image)) return false;
+        const auto edit = MGS1Font::BitmapWidthEdit(offset, bytes,
+            [&](uint32_t sector) { return KetchupNative::ReadOriginalSector(image, sector); });
+        if (!edit) return false;
+        static std::set<std::pair<std::filesystem::path, uint64_t>> reported;
+        if (reported.emplace(image, offset).second)
+            spdlog::debug("[MGS 1] DisableFont: filtered official font.res glyph '{}' width {} -> {} "
+                "at {} raw 0x{:x}; retaining packed-bitmap row width {}.",
+                edit->character, edit->before, edit->after, image.string(), offset, edit->before);
+        return true;
+    }
+    catch (const std::runtime_error &error)
+    {
+        spdlog::critical("[MGS 1] Cannot apply official disc patch settings at 0x{:x}: {}. The game will now close.", offset, error.what());
+        std::terminate();
+    }
+    catch (const std::logic_error &error)
+    {
+        spdlog::critical("[MGS 1] Cannot apply official disc patch settings at 0x{:x}: {}. The game will now close.", offset, error.what());
+        std::terminate();
+    }
+}
+
+void MGS1::AnalogLoop()
+{
+    auto *pad = Analog::GetPadState();
+    if (!pad) return;
+
+    SQInputHub<Squirk::Standard>::SetDirectionMerge(0);
+    SQEmuTask<Squirk::Standard>::SetInputDirectionMerge(0);
+
+    SQInputHub<Squirk::Standard>::SetDeadzone(0.0);
+    SQEmuTask<Squirk::Standard>::SetInputDeadzone(0.0);
+
+    SQFloat xL = SQInput<Squirk::Standard>::GetAnalogStickX();
+    SQFloat yL = SQInput<Squirk::Standard>::GetAnalogStickY();
+
+    SQFloat xR = SQInput<Squirk::Standard>::GetRightAnalogStickX();
+    SQFloat yR = SQInput<Squirk::Standard>::GetRightAnalogStickY();
+
+#ifndef _WIN64
+    unsigned base = 0x44;
+#else
+    unsigned base = 0x58;
+#endif
+
+    // Normalize an axis from (-1, 1) to (0, 255) with 128 = center
+    // https://github.com/grumpycoders/pcsx-redux/blob/a072e38d78c12a4ce1dadf951d9cdfd7ea59220b/src/core/pad.cc#L664-L673
+    const auto axisToUint8 = [](float axis) {
+        constexpr float scale = 1.3f;
+        const float scaledValue = std::clamp<float>(axis * scale, -1.0f, 1.0f);
+        return (uint8_t)(std::clamp<float>(std::round(((scaledValue + 1.0f) / 2.0f) * 255.0f), 0.0f, 255.0f));
+    };
+
+    if (SQSystemData<Squirk::Standard>::SettingPad::GetPlaySide_MGS1() == 0) {
+        pad[base + 0] = axisToUint8(xL);
+        pad[base + 1] = axisToUint8(yL);
+        pad[base + 2] = axisToUint8(xR);
+        pad[base + 3] = axisToUint8(yR);
+
+        for (unsigned int index = base + 4; index < base + 16; index++) {
+            pad[index] = 128;
+        }
+    }
+    else
+    {
+        for (unsigned int index = base + 0; index < base + 8; index++) {
+            pad[index] = 128;
+        }
+
+        pad[base + 8] = axisToUint8(xL);
+        pad[base + 9] = axisToUint8(yL);
+        pad[base + 10] = axisToUint8(xR);
+        pad[base + 11] = axisToUint8(yR);
+
+        for (unsigned int index = base + 12; index < base + 16; index++) {
+            pad[index] = 128;
+        }
+    }
+}
+
+Ketchup_PatchPlan MGS1::SQKetchupPlan(const std::filesystem::path &root,
+    const Ketchup_TitleInfo &title, const Ketchup_VersionInfo &version, const Ketchup_DiskInfo &disk)
+{
+    const MGS1PatchOptions::Settings settings {
+        M2Config::bPatchesIntegralEnglish, M2Config::bPatchesIntegralVREnglish,
+        M2Config::bPatchesGrenadeDelay, M2Config::bCheatsUnlockVRMissions,
+        M2Config::bCheatsUnlockVRExtras, M2Config::bCheatsUnlockVRMovies,
+        M2Config::bCheatsUnlockTitleBonuses
+    };
+    auto selected = MGS1PatchOptions::prepare(root, title.id, version.name, disk.id, settings);
+    Ketchup_PatchPlan plan;
+    plan.messages = std::move(selected.messages);
+    for (auto &patch : selected.patches) {
+        plan.patches.push_back({ std::move(patch.path), std::move(patch.overrides), std::move(patch.group) });
+    }
+    return plan;
+}
 
 #ifdef _WIN64
 #include <mfapi.h>
@@ -79,10 +352,10 @@ void MGS1::InstallVideoDecoder()
     );
     if (FAILED(hr)) {
         spdlog::error(
-            "[MGS 1] Failed to register VP9 video decoder (HRESULT 0x{:08X}). FMVs may appear as blank/black screens when using high / max resolution.", static_cast<DWORD>(hr)
+            "[MGS 1] Failed to register the VP9 video decoder (HRESULT 0x{:08X}). Videos may show a black screen at High or Max resolution.", static_cast<DWORD>(hr)
         );
     } else {
-        spdlog::info("[MGS 1] Registered VP9 video decoder.");
+        spdlog::info("[MGS 1] Registered the VP9 video decoder.");
     }
 }
 #endif
@@ -146,16 +419,41 @@ SQInteger MGS1::SQReturn_set_playside_mgs(HSQUIRRELVM<Squirk::Standard> v)
 {
     spdlog::info("[MGS 1] Set play side to {}.", SQSystemData<Squirk::Standard>::SettingPad::GetPlaySide_MGS1());
     return 0;
-};
+}
 
 void MGS1::SQOnMemoryDefine()
 {
+    MGS1_DiscChange = {};
+    auto defines = SQTitleProf<Squirk::Standard>()["memory_define"];
+    if (SQTitleProf<Squirk::Standard>::GetVersions() > 1) {
+        defines = defines[SQSystemData<Squirk::Standard>::SettingETC::GetVersion()];
+    }
+    auto discState = defines["disc_change_state"];
+    if (discState.GetType() == OT_INTEGER) {
+        MGS1_DiscChange.Legacy.fill(discState.Cast<unsigned>());
+    }
+    else if (discState.GetType() == OT_ARRAY) {
+        const auto count = static_cast<unsigned>(discState.GetSize());
+        for (unsigned slot = 0; slot < MGS1_DiscChange.Legacy.size() && slot < count; ++slot) {
+            auto address = discState[slot];
+            if (address.GetType() == OT_INTEGER) MGS1_DiscChange.Legacy[slot] = address.Cast<unsigned>();
+            else spdlog::error("[MGS 1] Disc change may not work: disc_change_state[{}] in the title profile is not an integer.", slot);
+        }
+    }
+    else if (!discState.IsNull()) {
+        spdlog::error("[MGS 1] Disc change may not work: disc_change_state in the title profile is neither an integer nor an array.");
+    }
+
     MGS1_GlobalsPTR = SQTitleProf<Squirk::Standard>::GetMemoryDefine("scene_name");
     spdlog::info("[MGS 1] mgs_stage is 0x{:x}.", MGS1_GlobalsPTR);
 
     // Only Integral and the VR disk define these; everything else reads back 0.
     MGS1_LanguagePTR = SQTitleProf<Squirk::Standard>::GetMemoryDefine("language_setting");
     MGS1_LanguageMask = SQTitleProf<Squirk::Standard>::GetMemoryDefine("language_setting_mask");
+    // Integral's mask is a single English bit. The PAL VR disk's is a language
+    // index (UK is 0) that the collection already sets; OR-ing that mask in
+    // selects a language that does not exist and stops missions loading.
+    if (MGS1_LanguageMask & (MGS1_LanguageMask - 1)) MGS1_LanguageMask = 0;
     MGS1_LanguageDone = false;
     MGS1_LanguageHeld = 0;
     MGS1_LanguageLast = -1;
@@ -164,20 +462,8 @@ void MGS1::SQOnMemoryDefine()
     MGS1_LanguageWriteLogs = 0;
     MGS1_LanguageReadLogs = 0;
 
-    // GM_Configuration, for [Patches] PreserveConfiguration (see mgs1.h). Only a
-    // collection write to exactly this address is ever touched, so a version
-    // where the relation did not hold would simply be left alone.
-    MGS1_ConfigPTR = MGS1_GlobalsPTR != 0 ? MGS1_GlobalsPTR + 0x14 : 0;
-    MGS1_ConfigSeenValid = false;
-    MGS1_ConfigPreserved = 0;
-    if (MGS1_ConfigPTR != 0) {
-        spdlog::info("[MGS 1] GM_Configuration is 0x{:x}.", MGS1_ConfigPTR);
-        if (MGS1_LanguagePTR != 0 && MGS1_LanguagePTR != MGS1_ConfigPTR + 1) {
-            spdlog::warn("[MGS 1] language_setting (0x{:x}) is not GM_Configuration's high byte; check the layout.", MGS1_LanguagePTR);
-        }
-    }
     if (MGS1_LanguagePTR != 0) {
-        spdlog::info("[MGS 1] language_setting is 0x{:x}, mask is 0x{:x}.",
+        spdlog::debug("[MGS 1] language_setting is 0x{:x}, mask is 0x{:x}.",
             MGS1_LanguagePTR, MGS1_LanguageMask);
     }
 
@@ -201,7 +487,7 @@ void MGS1::SQOnMemoryDefine()
             break;
     }
     if (MGS1_VarBufPTR != 0) {
-        spdlog::info("[MGS 1] GCL var_buf is 0x{:x}.", MGS1_VarBufPTR);
+        spdlog::debug("[MGS 1] GCL var_buf is 0x{:x}.", MGS1_VarBufPTR);
     }
 }
 
@@ -216,7 +502,7 @@ void MGS1::SQOnUpdateGadgets()
         SQEmuTask<Squirk::Standard>::RamCopy(MGS1_LoaderName, MGS1_LoaderPTR, sizeof(MGS1_LoaderName));
 
         if (strncmp(MGS1_StageName, MGS1_LastStageName, sizeof(MGS1_StageName)) != 0) {
-            spdlog::info("[MGS 1] scene_name \"{}\" -> \"{}\".", MGS1_LastStageName, MGS1_StageName);
+            spdlog::debug("[MGS 1] scene_name \"{}\" -> \"{}\".", MGS1_LastStageName, MGS1_StageName);
             memcpy(MGS1_LastStageName, MGS1_StageName, sizeof(MGS1_StageName));
         }
 
@@ -259,7 +545,7 @@ void MGS1::SQOnUpdateGadgets()
             int english = (setting & MGS1_LanguageMask) != 0;
             if (english != MGS1_LanguageLast) {
                 if (MGS1_LanguageLast >= 0 && ++MGS1_LanguageLogs <= 64) {
-                    spdlog::info("[MGS 1] language_setting is now 0x{:02x} ({}) in scene \"{}\".",
+                    spdlog::debug("[MGS 1] language_setting is now 0x{:02x} ({}) in scene \"{}\".",
                         setting, english ? "English" : "Japanese", MGS1_StageName);
                 }
                 MGS1_LanguageLast = english;
@@ -269,7 +555,7 @@ void MGS1::SQOnUpdateGadgets()
                     if (!english) {
                         SQEmuTask<Squirk::Standard>::SetRamValue(CHAR_BIT, MGS1_LanguagePTR,
                             setting | MGS1_LanguageMask);
-                        spdlog::info("[MGS 1] Selected English text (0x{:x}: 0x{:02x} -> 0x{:02x}).",
+                        spdlog::debug("[MGS 1] Selected English text (0x{:x}: 0x{:02x} -> 0x{:02x}).",
                             MGS1_LanguagePTR, setting, setting | MGS1_LanguageMask);
                         MGS1_LanguageHeld = 0;
                         MGS1_LanguageLast = 1;
@@ -278,13 +564,13 @@ void MGS1::SQOnUpdateGadgets()
                         && ++MGS1_LanguageHeld >= MGS1_LanguageHoldFrames) {
                         MGS1_LanguageDone = true;
                         MGS1_LanguageWanted = true;
-                        spdlog::info("[MGS 1] English text is set; leaving language_setting alone.");
+                        spdlog::info("[MGS 1] English text enabled; the in-game language option can still change it.");
                     }
                 }
                 else if (!strcmp(MGS1_StageName, "option")) {
                     if (MGS1_LanguageWanted != (english != 0)) {
                         MGS1_LanguageWanted = english != 0;
-                        spdlog::info("[MGS 1] The option screen selected {} text; following it.",
+                        spdlog::info("[MGS 1] Text language set to {} from the options screen.",
                             english ? "English" : "Japanese");
                     }
                 }
@@ -293,7 +579,7 @@ void MGS1::SQOnUpdateGadgets()
                         setting | MGS1_LanguageMask);
                     MGS1_LanguageLast = 1;
                     if (++MGS1_LanguageLogs <= 64) {
-                        spdlog::info("[MGS 1] Restored English text: something cleared it in scene \"{}\" (0x{:02x} -> 0x{:02x}).",
+                        spdlog::debug("[MGS 1] Restored English text: something cleared it in scene \"{}\" (0x{:02x} -> 0x{:02x}).",
                             MGS1_StageName, setting, setting | MGS1_LanguageMask);
                     }
                 }
@@ -306,7 +592,7 @@ void MGS1::SQOnUpdateGadgets()
         // of the sixteen. Hold all of them set while the title screens and the
         // briefing itself are up - and never once a stage is running, because
         // var_buf is then the live game's flag memory.
-        if (M2Config::bGameUnlockBriefing && MGS1_VarBufPTR != 0
+        if (M2Config::bCheatsUnlockBriefing && MGS1_VarBufPTR != 0
             && (!strcmp(MGS1_StageName, "title") || !strcmp(MGS1_StageName, "brf"))) {
             bool changed = false;
             for (unsigned i = 0; i < sizeof(MGS1_BriefingFlagsMask); i++) {
@@ -321,13 +607,13 @@ void MGS1::SQOnUpdateGadgets()
             // Log the first few writes: more than one means something cleared the
             // flags again between the title and the briefing.
             if (changed && ++MGS1_UnlockWrites <= 8) {
-                spdlog::info("[MGS 1] Set the sixteen briefing flags (var_buf+0x{:x}, write {}, scene \"{}\").",
+                spdlog::debug("[MGS 1] Set the sixteen briefing flags (var_buf+0x{:x}, write {}, scene \"{}\").",
                     MGS1_BriefingFlagsOffset, MGS1_UnlockWrites, MGS1_StageName);
             }
         }
     }
 
-    // [Game] GiveItems: a test aid. GM_Items is linkvarbuf[37..60], shorts
+    // [Cheats] GiveItems: a test aid. GM_Items is linkvarbuf[37..60], shorts
     // (include/linkvar.h "0x4a Items"), and linkvarbuf sits 0x10 above the
     // scene_name define - the same relation UnlockBriefing already relies on.
     // Granted once per gameplay stage, only while one is running (names are
@@ -350,22 +636,22 @@ void MGS1::SQOnUpdateGadgets()
     // actually consults is GM_Items[id + 11] (item.c add_item), not
     // GM_ItemsMax[id], and for everything else add_item just assigns. Writing a
     // slot whose meaning is not established is not a safe default.
-    if ((!M2Config::vGameGiveItems.empty() || !M2Config::vGameGiveWeapons.empty()) && MGS1_GlobalsPTR != 0
+    if ((!M2Config::vCheatsGiveItems.empty() || !M2Config::vCheatsGiveWeapons.empty()) && MGS1_GlobalsPTR != 0
         && strlen(MGS1_LastStageName) == 4 && (MGS1_LastStageName[0] == 's' || MGS1_LastStageName[0] == 'd')
         && isdigit((unsigned char)MGS1_LastStageName[1]) && isdigit((unsigned char)MGS1_LastStageName[2])
         && strcmp(MGS1_GaveItemsIn, MGS1_LastStageName) != 0) {
         strcpy(MGS1_GaveItemsIn, MGS1_LastStageName);
         uintptr_t items = MGS1_GlobalsPTR + 0x10 + 0x4A;     // linkvarbuf + GM_Items
-        for (int id : M2Config::vGameGiveItems) {
+        for (int id : M2Config::vCheatsGiveItems) {
             SQInteger have = SQEmuTask<Squirk::Standard>::GetRamValue(16, items + id * 2) & 0xFFFF;
             bool absent = (have == 0xFFFF || have == 0);
             if (absent) SQEmuTask<Squirk::Standard>::SetRamValue(16, items + id * 2, 1);
-            spdlog::info("[MGS 1] GiveItems: item {} in stage \"{}\" - {} ({} -> {}).",
+            spdlog::debug("[MGS 1] GiveItems: item {} in stage \"{}\" - {} ({} -> {}).",
                 id, MGS1_LastStageName, absent ? "granted" : "already held, left alone",
                 have, absent ? 1 : have);
         }
 
-        // [Game] GiveWeapons. A weapon is a different shape from an item: two
+        // [Cheats] GiveWeapons. A weapon is a different shape from an item: two
         // arrays, GM_Weapons at linkvarbuf[17..26] holding the CURRENT AMMO and
         // GM_WeaponsMax at [27..36] holding the capacity, ten of each. The
         // menu's own ownership test is `GM_Weapons[i] >= 0` (menu/weapon.c), so
@@ -380,17 +666,17 @@ void MGS1::SQOnUpdateGadgets()
         // table exists in the decompiled source to write a truthful one from.
         uintptr_t weapons = MGS1_GlobalsPTR + 0x10 + 0x22;   // linkvarbuf + GM_Weapons
         uintptr_t wmax    = MGS1_GlobalsPTR + 0x10 + 0x36;   // linkvarbuf + GM_WeaponsMax
-        for (int id : M2Config::vGameGiveWeapons) {
+        for (int id : M2Config::vCheatsGiveWeapons) {
             short ammo = (short)(SQEmuTask<Squirk::Standard>::GetRamValue(16, weapons + id * 2) & 0xFFFF);
             short cap  = (short)(SQEmuTask<Squirk::Standard>::GetRamValue(16, wmax    + id * 2) & 0xFFFF);
             if (ammo >= 0) {
-                spdlog::info("[MGS 1] GiveWeapons: weapon {} in stage \"{}\" - already carried,"
+                spdlog::debug("[MGS 1] GiveWeapons: weapon {} in stage \"{}\" - already carried,"
                     " left alone (ammo {} of {}).", id, MGS1_LastStageName, ammo, cap);
                 continue;
             }
             short give = cap > 0 ? cap : 0;
             SQEmuTask<Squirk::Standard>::SetRamValue(16, weapons + id * 2, give);
-            spdlog::info("[MGS 1] GiveWeapons: weapon {} in stage \"{}\" - granted with {} of {}"
+            spdlog::debug("[MGS 1] GiveWeapons: weapon {} in stage \"{}\" - granted with {} of {}"
                 " ammo ({} -> {}).", id, MGS1_LastStageName, give, cap, ammo, give);
         }
     }
@@ -400,25 +686,18 @@ void MGS1::SQOnUpdateGadgets()
     }
 }
 
-bool MGS1::SQOnRamWrite(unsigned width, unsigned offset, unsigned &value)
+bool MGS1::SQOnRamWrite(unsigned width, unsigned &offset, unsigned &value)
 {
-    // The collection's per-frame rewrite of GM_Configuration: it read the word
-    // a moment ago (SQOnRamRead) and is writing its edited copy back. Anything
-    // the game stored in between would be lost, so re-read the word and carry
-    // over only the bits the collection changed.
-    if (M2Config::bPatchesPreserveConfiguration && MGS1_ConfigPTR != 0
-        && width == 16 && offset == MGS1_ConfigPTR && MGS1_ConfigSeenValid) {
-        MGS1_ConfigSeenValid = false;
-        unsigned now = SQEmuTask<Squirk::Standard>::GetRamValue(16, MGS1_ConfigPTR) & 0xFFFF;
-        unsigned changed = (MGS1_ConfigSeen ^ value) & 0xFFFF;
-        unsigned merged = (now & ~changed) | (value & changed);
-        if (merged != (value & 0xFFFF)) {
-            if (++MGS1_ConfigPreserved <= 32) {
-                spdlog::info("[MGS 1] Preserved GM_Configuration: the collection read 0x{:04x}, would write 0x{:04x}, the game has 0x{:04x} now; writing 0x{:04x} (scene \"{}\").",
-                    MGS1_ConfigSeen, value & 0xFFFF, now, merged, MGS1_LastStageName);
-            }
-            value = merged;
-        }
+    const unsigned originalOffset = offset;
+    if (MGS1_DiscChange.Redirect(width, offset, value)) {
+        spdlog::debug("[MGS 1] Disc-change acknowledgement 0x{:x} -> actor state 0x{:x}.",
+            originalOffset, offset);
+    }
+    else if (MGS1_DiscChange.State != 0 && width == 32
+        && offset == MGS1DiscChange::Doorbell && value == 0) {
+        spdlog::error("[MGS 1] Disc change was cancelled before the game acknowledged it (actor state 0x{:x}).",
+            MGS1_DiscChange.State);
+        MGS1_DiscChange.Cancel();
     }
 
     // GM_Configuration is the 16-bit word ending at the language_setting byte
@@ -434,7 +713,7 @@ bool MGS1::SQOnRamWrite(unsigned width, unsigned offset, unsigned &value)
     unsigned mask = bytes >= 4 ? 0xFFFFFFFFu : ((1u << (bytes * CHAR_BIT)) - 1);
     bool changes = ((unsigned)current & mask) != (value & mask);
     if (!changes && ++MGS1_LanguageWriteLogs > 4) return false;
-    spdlog::info("[MGS 1] Squirrel is writing the language word: setRamValue({}, 0x{:x}, 0x{:x}) over 0x{:x} in scene \"{}\"{}.",
+    spdlog::debug("[MGS 1] Squirrel is writing the language word: setRamValue({}, 0x{:x}, 0x{:x}) over 0x{:x} in scene \"{}\"{}.",
         width, offset, value, (unsigned)current & mask, MGS1_LastStageName,
         changes ? " - CHANGES IT" : "");
     return true;
@@ -442,12 +721,23 @@ bool MGS1::SQOnRamWrite(unsigned width, unsigned offset, unsigned &value)
 
 bool MGS1::SQOnRamRead(unsigned width, unsigned offset)
 {
-    // Remember what the collection is about to read from GM_Configuration; the
-    // read itself follows this hook on the same thread, so the two agree.
-    if (M2Config::bPatchesPreserveConfiguration && MGS1_ConfigPTR != 0
-        && width == 16 && offset == MGS1_ConfigPTR) {
-        MGS1_ConfigSeen = SQEmuTask<Squirk::Standard>::GetRamValue(16, MGS1_ConfigPTR) & 0xFFFF;
-        MGS1_ConfigSeenValid = true;
+    if (width == 32 && offset == MGS1DiscChange::Doorbell) {
+        const auto word = static_cast<uint32_t>(
+            SQEmuTask<Squirk::Standard>::GetRamValue(32, offset));
+        if (MGS1DiscChange::IsRequest(word)) {
+            const auto result = MGS1_DiscChange.Receive(word);
+            if (result == MGS1DiscChange::Reception::Accepted) {
+                spdlog::debug("[MGS 1] Disc-change handshake: command {}, actor state 0x{:x}.",
+                    MGS1_DiscChange.Command, MGS1_DiscChange.State);
+                SQEmuTask<Squirk::Standard>::SetRamValue(32, offset, MGS1_DiscChange.Command);
+            }
+            else {
+                spdlog::error("[MGS 1] Disc change request 0x{:08x} ignored: {}.",
+                    word, result == MGS1DiscChange::Reception::InvalidState ? "invalid guest state address"
+                    : result == MGS1DiscChange::Reception::InvalidLegacy ? "profile has no valid acknowledgement address"
+                    : "an acknowledgement is already pending");
+            }
+        }
     }
 
     if (MGS1_LanguagePTR == 0) return false;
@@ -455,40 +745,34 @@ bool MGS1::SQOnRamRead(unsigned width, unsigned offset)
     if (bytes == 0) bytes = 1;
     if (offset > MGS1_LanguagePTR || offset + bytes <= MGS1_LanguagePTR - 1) return false;
     if (++MGS1_LanguageReadLogs > 4) return false;
-    spdlog::info("[MGS 1] Squirrel is reading the language word: getRamValue({}, 0x{:x}) in scene \"{}\".",
+    spdlog::debug("[MGS 1] Squirrel is reading the language word: getRamValue({}, 0x{:x}) in scene \"{}\".",
         width, offset, MGS1_LastStageName);
     return true;
 }
 
 void MGS1::EPIOnLoadImage(void *image, unsigned int size)
 {
+    if (M2Config::bGameFirstPerson) {
+        try {
+            if (!image) throw std::runtime_error("guest boot image is null");
+            const auto installed = MGS1FirstPerson::Install(
+                std::span(static_cast<unsigned char *>(image), size), true);
+            if (installed) {
+                spdlog::info("[MGS 1] [First Person] Enabled for {}. Double-tap first-person to toggle.", installed->region);
+                spdlog::debug("[MGS 1] [First Person] Guest extension {}.",
+                    installed->alreadyInstalled ? "verified" : "installed");
+            } else
+                spdlog::info("[MGS 1] [First Person] Skipped: this disc is not a supported story release.");
+        } catch (const std::runtime_error &error) {
+            spdlog::error("[MGS 1] [First Person] Unavailable: {}.", error.what());
+        }
+    }
     MGS1_LoaderPTR = M2Hook::GetInstance().ScanBuffer(
         "00 00 00 00 69 6E 69 74 00 00 00 00",
         -0x30 - reinterpret_cast<uintptr_t>(image),
         image, size, "[MGS 1] mgs_loader_stage"
     );
 }
-
-#ifndef _WIN64
-bool MGS1::GWBlank()
-{
-    if (!PSX::Emulator) return false;
-    struct M2_EmuGPU *gpu = PSX::Emulator->DevGPU;
-    if (gpu->VideoMode && (gpu->Status & 0x10000)) {
-        if (MGS1_Blank < 5) {
-            ++MGS1_Blank;
-            return true;
-        }
-        return false;
-    } else {
-        if (MGS1_Blank > 0) {
-            --MGS1_Blank;
-            return true;
-        }
-        return false;
-    }
-}
-#endif
 
 bool MGS1::EPIOnMachineCommand(std::any machine, int cmd, unsigned int **args)
 {

@@ -15,6 +15,64 @@ means and what has not been settled.
 
 (git apply ignores this header and starts at the first "diff --git" line.)
 
+diff --git a/source/onoda/abst/ab_ch.c b/source/onoda/abst/ab_ch.c
+--- a/source/onoda/abst/ab_ch.c
++++ b/source/onoda/abst/ab_ch.c
+@@ -6,6 +6,9 @@
+ #include <libcd.h>
+ #include <stdio.h>
+ 
++#include "mgs1_disc_change.h"
++#define ABST_MC_DISC_CHANGE 1
++
+ // FIXME: it's the same struct (but different data) as in change.c (in change overlay)
+ typedef struct _Unknown2
+ {
+@@ -48,6 +51,9 @@ typedef struct _Work
+     int      field_8D0;
+     int      disc_no;
+     int      field_8D8;
++#if ABST_MC_DISC_CHANGE
++    int      collection_request_sent;
++#endif
+ } Work;
+ 
+ Unknown2 D_800C3750[] = 
+@@ -597,3 +603,13 @@ static void Act(Work *work)
++#if ABST_MC_DISC_CHANGE
++    if (!work->collection_request_sent)
++    {
++        volatile unsigned int *doorbell = (volatile unsigned int *)MGS1_DISC_CHANGE_DOORBELL;
++        if (*doorbell != 0) return;
++        *doorbell = MGS1_DISC_CHANGE_REQUEST(&work->field_8C8, 0);
++        work->collection_request_sent = 1;
++    }
++#endif
++
+     if (work->field_8C4 != 0)
+     {
+         work->field_8BC++;
+@@ -670,7 +689,11 @@ static int GetResources(Work *work, int where)
+     }
+ 
+     work->logo_enable = 0;
++#if ABST_MC_DISC_CHANGE
++    work->logo = NULL;
++#else
+     work->logo = NewMetalGearLogo(&work->logo_enable);
++#endif
+ 
+     work->field_8B8 = 0;
+     work->field_8C4 = 0;
+@@ -678,5 +701,8 @@ static int GetResources(Work *work, int where)
+     work->field_8C8 = 0;
+     work->field_8D8 = 0;
++#if ABST_MC_DISC_CHANGE
++    work->collection_request_sent = 0;
++#endif
+     return 0;
+ }
+ 
 diff --git a/source/onoda/abst/abst.c b/source/onoda/abst/abst.c
 index 50afa69..dd4ee40 100644
 --- a/source/onoda/abst/abst.c

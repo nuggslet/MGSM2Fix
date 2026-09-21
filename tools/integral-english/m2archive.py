@@ -59,6 +59,7 @@ Nothing here writes to the game. No extracted game data belongs in this
 repository.
 """
 import argparse
+import glob
 import hashlib
 import os
 import random
@@ -206,10 +207,44 @@ class Archive:
         return unmdf(self.read(name), os.path.basename(name))
 
 
-def archives():
-    return [os.path.join(GAME, 'windata/alldata.bin'),
-            os.path.join(GAME, 'windata/dlc/dlc_japan.bin'),
-            os.path.join(GAME, 'windata/dlc/dlc_europe.bin')]
+def archives(game=None):
+    root = GAME if game is None else os.fspath(game)
+    return [os.path.join(root, 'windata', 'alldata.bin')] + sorted(
+        glob.glob(os.path.join(root, 'windata', 'dlc', '*.bin')))
+
+
+def rom_location(basename, game=None):
+    """Find a raw ROM member without assuming the install's region or layout."""
+    root = GAME if game is None else os.fspath(game)
+    if not root:
+        raise FileNotFoundError('Cannot find MGS1; set INTEGRAL_ENGLISH_GAME or pass --game')
+    matches = []
+    for path in archives(root):
+        if not os.path.isfile(path):
+            continue
+        archive = Archive(path)
+        for name, (offset, size) in archive.files.items():
+            if '/roms/' not in name or name.rsplit('/', 1)[-1].casefold() != basename.casefold():
+                continue
+            if (not isinstance(offset, int) or not isinstance(size, int) or
+                    offset < 0 or size <= 0 or size % 2352 or
+                    offset + size > os.path.getsize(path)):
+                raise ValueError('Invalid raw ROM extent: %s in %s' % (name, path))
+            matches.append((path, offset, size))
+    if not matches:
+        raise FileNotFoundError('Collection ROM %s not found under %s; install its region DLC'
+                                % (basename, root))
+    if len(matches) != 1:
+        raise ValueError('Ambiguous collection ROM %s: %s' % (basename, matches))
+    return matches[0]
+
+
+def open_rom(basename, game=None):
+    from iso import Disc
+    path, base, size = rom_location(basename, game)
+    disc = Disc(path, base)
+    disc.size, disc.nsec = size, size // 2352
+    return disc
 
 
 # ----------------------------------------------------------------- reporting

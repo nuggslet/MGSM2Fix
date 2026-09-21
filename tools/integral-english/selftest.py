@@ -31,11 +31,30 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cdecc
 import hazards
 import langdefault
+import m2archive
 import pad2
 import pcx4
 import portio
 import widths
 import workdir
+
+
+class LegacyManifestTests(unittest.TestCase):
+    def test_manifest_pins_sorted_members(self):
+        import hashlib
+        import json
+        from rebuild import write_legacy_manifest
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            paths = [folder/'z.ppf', folder/'a.ppf']
+            for path in paths:
+                path.write_bytes(path.name.encode('ascii'))
+            write_legacy_manifest(folder, paths, 'example-mod')
+            manifest = json.loads((folder/'ketchup-legacy.json').read_text(encoding='utf-8'))
+            self.assertEqual(manifest, dict(schema=1, ordered_groups=[
+                dict(id='example-mod', patches=[
+                    dict(file=path.name, sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+                    for path in sorted(paths)])]))
 
 
 class PathResolutionTests(unittest.TestCase):
@@ -66,6 +85,71 @@ class PathResolutionTests(unittest.TestCase):
             (decomp / 'build').mkdir()
             (decomp / 'build/build.py').touch()
             self.assertEqual(workdir.find_decomp(decomp), decomp.as_posix())
+
+
+class CollectionHookTests(unittest.TestCase):
+    def test_collection_and_raw_hooks_are_paired(self):
+        from rebuild import configure_collection_hooks
+        for variant, enabled in (('collection', 1), ('raw', 0)):
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                for name, macro in (('option/opt.c', 'OPTION_MC_CONTROL_SETTINGS'),
+                                    ('abst/ab_ch.c', 'ABST_MC_DISC_CHANGE')):
+                    source = root/'source/onoda'/name
+                    source.parent.mkdir(parents=True)
+                    source.write_text('#define %s 1\n' % macro, encoding='utf-8')
+                constants = configure_collection_hooks(root, variant)
+                self.assertEqual(constants, {'OPTION_MC_CONTROL_SETTINGS': enabled,
+                                             'ABST_MC_DISC_CHANGE': enabled})
+                self.assertEqual((root/'source/onoda/abst/ab_ch.c').read_text(),
+                                 '#define ABST_MC_DISC_CHANGE %d\n' % enabled)
+
+
+class ArchiveRomTests(unittest.TestCase):
+    def test_disc_in_main_or_dlc_archive(self):
+        rom = 'system/roms/MGS_US_DISC1-washed.BIN'
+        with tempfile.TemporaryDirectory() as temp:
+            main = Path(temp) / 'windata/alldata.bin'
+            dlc = Path(temp) / 'windata/dlc/dlc_usa.bin'
+            dlc.parent.mkdir(parents=True)
+            for path in (main, dlc):
+                path.write_bytes(bytes(8192))
+            for wanted in (main, dlc):
+                with self.subTest(container=wanted):
+                    with patch.object(m2archive, 'Archive') as archive:
+                        archive.side_effect = lambda path: type('Index', (), {
+                            'files': {rom: (128, 2352)} if Path(path) == wanted else {}})()
+                        self.assertEqual(m2archive.rom_location('mgs_us_disc1-washed.bin', temp),
+                                         (str(wanted), 128, 2352))
+            self.assertEqual(m2archive.archives(temp), [str(main), str(dlc)])
+
+    def test_missing_rom_is_explicit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(FileNotFoundError, 'not found'):
+                m2archive.rom_location('MGS_US_DISC1-washed.bin', temp)
+
+    def test_ambiguous_rom_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths = [Path(temp) / name for name in ('first.bin', 'second.bin')]
+            for path in paths:
+                path.write_bytes(bytes(2352))
+            with patch.object(m2archive, 'archives', return_value=list(map(str, paths))):
+                with patch.object(m2archive, 'Archive') as archive:
+                    archive.return_value.files = {'system/roms/test.bin': (0, 2352)}
+                    with self.assertRaisesRegex(ValueError, 'Ambiguous'):
+                        m2archive.rom_location('test.bin', temp)
+
+    def test_invalid_extent_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'test.bin'
+            path.write_bytes(bytes(2352))
+            with patch.object(m2archive, 'archives', return_value=[str(path)]):
+                with patch.object(m2archive, 'Archive') as archive:
+                    for extent in ((-1, 2352), (0, 0), (0, 1), (1, 2352), ('0', 2352)):
+                        with self.subTest(extent=extent):
+                            archive.return_value.files = {'system/roms/test.bin': extent}
+                            with self.assertRaisesRegex(ValueError, 'Invalid raw ROM extent'):
+                                m2archive.rom_location('test.bin', temp)
 
 
 class Ppf(unittest.TestCase):

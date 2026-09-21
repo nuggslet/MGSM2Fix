@@ -5,11 +5,11 @@
 #include "m2fix.h"
 #include "sqemutask.h"
 
-//#define COLOR_CORRECTION_DEBUG 
+//#define COLOR_CORRECTION_DEBUG
 /* 		uncomment for a visual indicator for current running state
 
 			Legend:
-			Green: on. 
+			Green: on.
 			Red: disabled for the current system core. (see SystemForCore() for game -> core mappings)
 			Yellow: paused. (any non-game menu is open)
 			Blue: no core detected.
@@ -155,7 +155,7 @@ namespace
 void ColorCorrection::OnCoreChanged()
 {
     const M2System system = SQEmuState::activeSystem.load(std::memory_order_relaxed);
-    spdlog::info("[Color Correction] System '{}': {}", M2Fix::SystemName(system), EnabledForSystem(system) ? "enabled" : "disabled");
+    spdlog::info("[Color Correction] CRT gamma correction {} for {}.", EnabledForSystem(system) ? "enabled" : "disabled", M2Fix::SystemName(system));
 }
 
 void ColorCorrection::Setup()
@@ -164,11 +164,11 @@ void ColorCorrection::Setup()
         enabledSystems[static_cast<size_t>(system)] = enabled;
     }
 
-    spdlog::info("[Gamma Correction] Compiling shaders...");
+    spdlog::debug("[Color Correction] Compiling shaders.");
 
     if (!DX11::D3DCompile)
     {
-        spdlog::error("[Gamma Correction] Failed to get D3D11 D3DCompile");
+        spdlog::debug("[Color Correction] [D3D11] D3DCompile is unavailable; shaders not compiled.");
     }
     else
     {
@@ -177,7 +177,7 @@ void ColorCorrection::Setup()
         HRESULT hr = DX11::D3DCompile(kShaderD3D11, strlen(kShaderD3D11), nullptr, nullptr, nullptr, "VS", "vs_5_0", 0, 0, vsBlob.ReleaseAndGetAddressOf(), err.ReleaseAndGetAddressOf());
         if (FAILED(hr))
         {
-            spdlog::error("[Gamma Correction] VS compile failed: {}", err ? static_cast<const char*>(err->GetBufferPointer()) : "unknown");
+            spdlog::error("[Color Correction] [D3D11] CRT gamma correction unavailable: vertex shader failed to compile: {}", err ? static_cast<const char*>(err->GetBufferPointer()) : "unknown");
         }
         else
         {
@@ -186,19 +186,19 @@ void ColorCorrection::Setup()
             hr = DX11::D3DCompile(kShaderD3D11, strlen(kShaderD3D11), nullptr, debugMacros, nullptr, "PS", "ps_5_0", 0, 0, psBlob.ReleaseAndGetAddressOf(), err.ReleaseAndGetAddressOf());
             if (FAILED(hr))
             {
-                spdlog::error("[Gamma Correction] PS compile failed: {}", err ? static_cast<const char*>(err->GetBufferPointer()) : "unknown");
+                spdlog::error("[Color Correction] [D3D11] CRT gamma correction unavailable: pixel shader failed to compile: {}", err ? static_cast<const char*>(err->GetBufferPointer()) : "unknown");
                 vsBlob.Reset();
             }
             else
             {
-                spdlog::info("[Gamma Correction] Shaders compiled successfully");
+                spdlog::debug("[Color Correction] [D3D11] Shaders compiled.");
             }
         }
     }
 
     if (!DX9::D3DCompile)
     {
-        spdlog::error("[Gamma Correction D3D9] Failed to get D3D9 D3DCompile");
+        spdlog::debug("[Color Correction] [D3D9] D3DCompile is unavailable; shader not compiled.");
     }
     else
     {
@@ -207,11 +207,11 @@ void ColorCorrection::Setup()
         HRESULT hr = DX9::D3DCompile(kShaderD3D9, strlen(kShaderD3D9), nullptr, debugMacros, nullptr, "PS", "ps_3_0", 0, 0, psBlobD3D9.ReleaseAndGetAddressOf(), err.ReleaseAndGetAddressOf());
         if (FAILED(hr))
         {
-            spdlog::error("[Gamma Correction D3D9] PS compile failed: {}", err ? static_cast<const char*>(err->GetBufferPointer()) : "unknown");
+            spdlog::error("[Color Correction] [D3D9] CRT gamma correction unavailable: pixel shader failed to compile: {}", err ? static_cast<const char*>(err->GetBufferPointer()) : "unknown");
         }
         else
         {
-            spdlog::info("[Gamma Correction D3D9] Shader compiled successfully");
+            spdlog::debug("[Color Correction] [D3D9] Shader compiled.");
         }
     }
 }
@@ -227,7 +227,7 @@ void ColorCorrection::Init()
         }
         else if (!vsBlob || !psBlob)
         {
-            spdlog::error("[Gamma Correction] Shader bytecode missing");
+            spdlog::debug("[Color Correction] [D3D11] No compiled shaders; CRT gamma correction is unavailable.");
         }
         else
         {
@@ -261,7 +261,7 @@ void ColorCorrection::Init()
 #endif
 
             bShaderLoaded = true;
-            spdlog::info("[Gamma Correction] Initialized");
+            spdlog::info("[Color Correction] [D3D11] CRT gamma correction ready.");
         }
     }
 
@@ -273,21 +273,21 @@ void ColorCorrection::Init()
         }
         else if (!psBlobD3D9)
         {
-            spdlog::error("[Gamma Correction D3D9] Shader bytecode missing");
+            spdlog::debug("[Color Correction] [D3D9] No compiled shader; CRT gamma correction is unavailable.");
         }
         else
         {
             HRESULT hr = dev9->CreatePixelShader(static_cast<const DWORD*>(psBlobD3D9->GetBufferPointer()), psD3D9.GetAddressOf());
             if (FAILED(hr))
             {
-                spdlog::error("[Gamma Correction D3D9] CreatePixelShader failed: {:#x}", static_cast<unsigned int>(hr));
+                spdlog::error("[Color Correction] [D3D9] CRT gamma correction unavailable: could not create shader (HRESULT 0x{:08X}).", static_cast<unsigned int>(hr));
             }
             else
             {
                 psBlobD3D9.Reset();
 
                 bShaderLoadedD3D9 = true;
-                spdlog::info("[Gamma Correction D3D9] Initialized");
+                spdlog::info("[Color Correction] [D3D9] CRT gamma correction ready.");
             }
         }
     }
@@ -461,7 +461,7 @@ void ColorCorrection::DrawD3D9(IDirect3DDevice9* device)
         {
             if (M2Config::iRendererLevel >= 1)
             {
-                spdlog::error("[Gamma Correction D3D9] CreateTexture failed: {:#x}", static_cast<unsigned int>(hr));
+                spdlog::error("[Color Correction] [D3D9] Could not create texture (HRESULT 0x{:08X}).", static_cast<unsigned int>(hr));
             }
             return;
         }

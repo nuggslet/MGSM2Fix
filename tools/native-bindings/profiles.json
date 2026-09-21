@@ -1,0 +1,229 @@
+{
+  "BC1": {
+    "code": ["0x7B4C0", "0x77E20", "0x14BFB0"],
+    "extents": {"0x7B4C0": 1429, "0x77E20": 481}
+  },
+  "Anniversary": {
+    "code": ["0x82FC0", "0x89160", "0xD1CB0", "0x7A5B0", "0x74C50", "0x177E60"],
+    "extents": {"0x82FC0": 898, "0x89160": 187, "0xD1CB0": 171, "0x7A5B0": 177, "0x74C50": 406, "0x177E60": 1035},
+    "owners": {"0xD1CB0": {"rva": "0xD1E8B", "name": "sfc_cga", "createOffset": 28}}
+  },
+  "Advance": {
+    "code": ["0x39DC0", "0xB8EE0", "0x14E430"],
+    "extents": {"0x39DC0": 406, "0xB8EE0": 171, "0x14E430": 1035},
+    "owners": {"0xB8EE0": {"rva": "0xB905B", "name": "sfc_cga", "createOffset": 28}}
+  },
+  "Contra": {
+    "code": ["0x82FC0", "0x89160", "0xD1CA0", "0x7A5B0", "0x74C50", "0x198D10"],
+    "extents": {"0x82FC0": 898, "0x89160": 187, "0xD1CA0": 171, "0x7A5B0": 177, "0x74C50": 406, "0x198D10": 1035},
+    "owners": {"0xD1CA0": {"rva": "0xD1E7B", "name": "sfc_cga", "createOffset": 28}}
+  },
+  "Namco1": {
+    "code": ["0x72A70", "0x6F1C0", "0x100910"],
+    "extents": {"0x72A70": 706, "0x6F1C0": 406, "0x100910": 1035}
+  },
+  "Namco2": {
+    "code": ["0x72A70", "0x6F1C0", "0x100910"],
+    "extents": {"0x72A70": 706, "0x6F1C0": 406, "0x100910": 1035}
+  },
+  "Gradius": {"code": ["0x528D90", "0xF5BD0"]},
+  "GradiusAssets": {"code": ["0x6374A0"]},
+  "GB": {
+    "code": ["0x46510", "0x44450", "0xFE030"],
+    "data": ["0x14E46B0", "0x4B9060", "0x14D9EF0", "0x1ABBF8", "0x1ABBE4"],
+    "dataOwners": {"0x14E46B0": "0x46510"},
+    "dataScope": ["0x46510", "0x44450"],
+    "sites": {"0x46951": {"owner": "0x46510", "offset": 1089}}
+  },
+  "NightCartridges": {
+    "code": ["0x8F1D0", "0x93AB0", "0xB5010", "0x1D7290", "0x1D6CC0", "0x3C070", "0x1FE840", "0x1D31C0"],
+    "extents": {
+      "0x8F1D0": 579, "0x93AB0": 1009, "0xB5010": 193, "0x1D7290": 717, "0x1D6CC0": 1196,
+      "0x3C070": 661, "0x1FE840": 100, "0x1D31C0": 1152
+    }
+  },
+  "GDariusConsumer": {
+    "code": ["0x46AA0", "0x41CF0", "0x62D90", "0x62CE0", "0x21620", "0x21760", "0x2CAAB0"],
+    "extents": {
+      "0x46AA0": 787, "0x41CF0": 82, "0x62D90": 93, "0x62CE0": 168,
+      "0x21620": 407, "0x21760": 87, "0x2CAAB0": 1035
+    }
+  },
+  "MGS1Disc": {
+    "code": ["0x2B1A0", "0x2A4E0", "0x2B730", "0x2B0D0", "0x2B7D0", "0x687AA0"]
+  },
+  "DominusHost": {
+    "code": ["0x3FA10", "0x299D0", "0x1966B0"]
+  },
+  "DominusGlyph": {
+    "code": ["0x279F0"],
+    "data": ["0x96EC8C"],
+    "dataOwners": {"0x96EC8C": "0x279F0"}
+  },
+  "RayzAssets": {"code": ["0x6936F0"]},
+  "DariusAssets": {"code": ["0x1BD1C0"], "extents": {"0x1BD1C0": 1035}},
+  "GDariusArcade": {
+    "code": ["0x3EC80", "0x82460", "0x81B70", "0x7D3A0", "0x7D540", "0x7D6F0", "0x7D760", "0x81EB0"],
+    "extents": {
+      "0x7D760": 210, "0x3EC80": 75, "0x82460": 545, "0x81B70": 713,
+      "0x7D3A0": 649, "0x7D540": 233, "0x7D6F0": 105, "0x81EB0": 85
+    },
+    "links": {
+      "0x7D540": {"owner": "0x81EB0", "data": "0x42BA68", "dereference": 4},
+      "0x7D6F0": {"owner": "0x7D760", "data": "0x7D6F0"}
+    }
+  },
+  "RayzArcade": {
+    "code": [
+      "0x45BC0", "0x479E0", "0x724C30", "0x86450", "0x470E0", "0x724A60",
+      "0x8CFB0", "0x47AF0", "0x85FF0", "0x889F0", "0x4CC30", "0x4F440",
+      "0x4CF60", "0x809C0", "0x80CD0", "0x4D530", "0x4FC40", "0x80EB0", "0x81120",
+      "0x4D7E0", "0x4FEF0"
+    ],
+    "links": {
+      "0x4CF60": {"owner": "0x4CC30", "data": "0xAE0CB0", "dereference": 8},
+      "0x4D530": {"owner": "0x4D7E0", "data": "0x4D530"},
+      "0x4FC40": {"owner": "0x4FEF0", "data": "0x4FC40"}
+    }
+  },
+  "MGS1Division": {
+    "code": ["0x13A080"],
+    "families": ["0x13A080"],
+    "data": ["0x1BCA880"],
+    "dataOwners": {"0x1BCA880": "0x13A080"}
+  },
+  "DominusArcadeRegistry": {"code": ["0x1BF0", "0x1D70"]},
+  "DominusArcadeModule": {
+    "code": [
+      "0x13C0", "0x14A0", "0x1920", "0x2000", "0x26A0", "0x28E0", "0x2CC0", "0x1F10",
+      "0x3080", "0x33E0", "0x3770", "0x15E0", "0x1970", "0x1520", "0x1AB0", "0x27D0"
+    ],
+    "data": ["0x1AC90", "0x3AC90", "0x42C90", "0x4AC90", "0x14AC90", "0x24AC90", "0x2CAC90"],
+    "dataOwners": {
+      "0x1AC90": "0x2000", "0x3AC90": "0x2000", "0x42C90": "0x2000", "0x4AC90": "0x3770",
+      "0x14AC90": "0x3770", "0x24AC90": "0x2000", "0x2CAC90": "0x13C0"
+    }
+  },
+  "DariusArcade": {
+    "code": [
+      "0x6B980", "0x755C0", "0x24FD30", "0x66E00", "0x69450", "0x68C80", "0x6BDF0", "0x759E0",
+      "0x74F80", "0x80D80", "0x126630", "0x126860", "0x133320", "0x24FBD0", "0x82650",
+      "0x696A0", "0x3D0C0", "0x3F490", "0x3D330", "0x3D580", "0x71400", "0x7ED00"
+    ],
+    "data": [
+      "0x344270", "0x2A3E70", "0x444270", "0x3E4270", "0x2E4270", "0x3A4270", "0x6D05E0",
+      "0x9909E0", "0x7D09E0", "0x8909E0", "0x1C715A0", "0x1CD15A0", "0x1E599B0"
+    ],
+    "dataScope": ["0x71400", "0x7ED00"],
+    "extents": {
+      "0x6B980": 123, "0x755C0": 123, "0x24FD30": 60, "0x66E00": 163,
+      "0x69450": 230, "0x68C80": 406, "0x6BDF0": 21, "0x759E0": 21,
+      "0x74F80": 156, "0x80D80": 330, "0x126630": 685, "0x126860": 125,
+      "0x133320": 812, "0x24FBD0": 340, "0x82650": 44, "0x696A0": 185,
+      "0x3D0C0": 883, "0x3F490": 938, "0x3D330": 259, "0x3D580": 495,
+      "0x71400": 3323, "0x7ED00": 3158
+    },
+    "families": ["0x3D580"],
+    "owners": {
+      "0x6BDF0": {"rva": "0x6C06B", "name": "darius", "createOffset": 28},
+      "0x6B980": {"rva": "0x6C06B", "name": "darius", "createOffset": 32},
+      "0x759E0": {"rva": "0x75BFB", "name": "darius2", "createOffset": 28},
+      "0x755C0": {"rva": "0x75BFB", "name": "darius2", "createOffset": 32}
+    }
+  },
+  "GradiusArcade": {
+    "code": ["0x16C1E0", "0x174860", "0x171560", "0x172520", "0x179AF0", "0x17AAB0"],
+    "codeInventory": {"file": "src\\ketchup\\backends\\ketchup_gradius_arcade.cpp", "array": "NativeEntries"},
+    "dataInventory": {"file": "src\\ketchup\\backends\\ketchup_gradius_arcade_rom.h", "array": "Sources"},
+    "data": [
+      "0x5A40510", "0x5A80510", "0x5A90530", "0x5AD0530", "0x6376220", "0x5B20540", "0x5D60540",
+      "0x5B60540", "0x5B10540", "0x63161A0", "0x63361E0", "0x6080570", "0x60C0570", "0x60A0570"
+    ],
+    "dataScope": [
+      "0x142660", "0x14CFA0", "0x15E470", "0x169600", "0x16F240", "0x1778E0",
+      "0x171080", "0x171E50", "0x172200", "0x179610", "0x17A3E0", "0x17A790", "0x1423B0"
+    ],
+    "dataOwners": {
+      "0x8B50D0": {"owner": "0x142660", "target": "0x8B50D1", "addend": -1},
+      "0xAC9DA0": {"owner": "0x14CFA0", "target": "0xAC9DA1", "addend": -1},
+      "0xB29DA0": {"owner": "0x14CFA0", "target": "0xB29DA1", "addend": -1}
+    },
+    "links": {
+      "0x171560": {"owner": "0x16C1E0", "data": "0x171560"},
+      "0x172520": {"owner": "0x16C1E0", "data": "0x172520"},
+      "0x179AF0": {"owner": "0x174860", "data": "0x179AF0"},
+      "0x17AAB0": {"owner": "0x174860", "data": "0x17AAB0"},
+      "0x171080": {"owner": "0x171560", "data": "0x171080"},
+      "0x171E50": {"owner": "0x172520", "data": "0x171E50"},
+      "0x172200": {"owner": "0x172520", "data": "0x172200"},
+      "0x179610": {"owner": "0x179AF0", "data": "0x179610"},
+      "0x17A3E0": {"owner": "0x17AAB0", "data": "0x17A3E0"},
+      "0x17A790": {"owner": "0x17AAB0", "data": "0x17A790"}
+    },
+    "sites": {
+      "0x14283C": {"owner": "0x142660", "offset": 476},
+      "0x14D14D": {"owner": "0x14CFA0", "offset": 429},
+      "0x15E666": {"owner": "0x15E470", "offset": 502},
+      "0x1697CC": {"owner": "0x169600", "offset": 460},
+      "0x16F37B": {"owner": "0x16F240", "offset": 315}
+    }
+  },
+  "NightArcade": {
+    "code": [
+      "0x710C0", "0x800D0", "0x85620", "0x8AAB0", "0x700B0", "0x7F330", "0x848A0", "0x89D30",
+      "0x11D810", "0x11DBC0", "0x12AC90", "0x7AC10", "0x7CA50", "0x7EE60", "0x7ECE0",
+      "0x7DD90", "0x821F0", "0x84370", "0x881B0", "0x87870", "0x8CAF0", "0x8E8F0"
+    ],
+    "dataInventory": {"file": "src\\ketchup\\backends\\ketchup_night_strikers_arcade_rom.h", "array": "Sources"},
+    "data": ["0x3F761A0", "0x3FF61A0", "0x42401A0", "0x42C01A0", "0x43891B0", "0x44C91B0"],
+    "dataScope": ["0x7AC10", "0x7CA50", "0x7EE60", "0x7ECE0", "0x7DD90", "0x821F0", "0x84370", "0x881B0", "0x87870", "0x8CAF0", "0x8E8F0"],
+    "dataOwners": {
+      "0xE8B2D0": {"owner": "0x84370", "target": "0x128B2CD", "addend": -4194301},
+      "0x19EDA60": {"owner": "0x8E8F0", "target": "0x1BEDA5D", "addend": -2097149}
+    },
+    "extents": {
+      "0x710C0": 676, "0x800D0": 283, "0x85620": 345, "0x8AAB0": 509,
+      "0x700B0": 225, "0x7F330": 225, "0x848A0": 225, "0x89D30": 225,
+      "0x11D810": 940, "0x11DBC0": 125, "0x12AC90": 1076,
+      "0x7AC10": 3192, "0x7CA50": 1095, "0x7EE60": 1218, "0x7ECE0": 378,
+      "0x7DD90": 1898, "0x821F0": 1836, "0x84370": 681, "0x881B0": 3469,
+      "0x87870": 211, "0x8CAF0": 1956, "0x8E8F0": 681
+    },
+    "owners": {
+      "0x710C0": {"rva": "0x7159B", "name": "nightstr", "createOffset": 32},
+      "0x700B0": {"rva": "0x7159B", "name": "nightstr", "createOffset": 36},
+      "0x800D0": {"rva": "0x8029B", "name": "spacegun", "createOffset": 32},
+      "0x7F330": {"rva": "0x8029B", "name": "spacegun", "createOffset": 36},
+      "0x85620": {"rva": "0x8582B", "name": "opwolf", "createOffset": 32},
+      "0x848A0": {"rva": "0x8582B", "name": "opwolf", "createOffset": 36},
+      "0x8AAB0": {"rva": "0x8AC9B", "name": "opthunder", "createOffset": 32},
+      "0x89D30": {"rva": "0x8AC9B", "name": "opthunder", "createOffset": 36}
+    },
+    "sites": {
+      "0x7ADB9": {"owner": "0x7AC10", "offset": 425},
+      "0x8231A": {"owner": "0x821F0", "offset": 298},
+      "0x88433": {"owner": "0x881B0", "offset": 643},
+      "0x8CC57": {"owner": "0x8CAF0", "offset": 359}
+    }
+  },
+  "ContraArcade": {
+    "code": [
+      "0xD26B0", "0xD4CD0", "0xD1F10", "0xD4620", "0xD1FF0", "0xD46F0", "0xD2DD0", "0xD54A0",
+      "0xD4000", "0xD3D20", "0xF4A00", "0xDB8F0", "0xD8920", "0xD34B0"
+    ],
+    "dataInventory": {"file": "src\\ketchup\\backends\\ketchup_contra_arcade_rom.h", "array": "Sources"},
+    "dataScope": ["0xD2DD0", "0xD54A0", "0xD4000", "0xD3D20", "0xF4A00", "0xDB8F0", "0xD8920"],
+    "extents": {
+      "0xD26B0": 21, "0xD4CD0": 21, "0xD1F10": 212, "0xD4620": 205,
+      "0xD1FF0": 123, "0xD46F0": 123, "0xD2DD0": 1272, "0xD54A0": 1154,
+      "0xD4000": 451, "0xD3D20": 313, "0xF4A00": 135, "0xDB8F0": 92, "0xD8920": 72,
+      "0xD34B0": 90
+    },
+    "dataOwners": {
+      "0x2BFFD0": {"owner": "0xD34B0", "target": "0x27FD50", "dereference": 4},
+      "0x2E80D0": {"owner": "0xD34B0", "target": "0x27FD50", "addend": 4, "dereference": 4},
+      "0x29FDD0": {"owner": "0xD34B0", "target": "0x27FD50", "addend": 8, "dereference": 4},
+      "0x2BFED0": {"owner": "0xD34B0", "target": "0x27FD50", "addend": 12, "dereference": 4}
+    }
+  }
+}

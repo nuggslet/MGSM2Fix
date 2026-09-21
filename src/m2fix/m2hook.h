@@ -1,6 +1,10 @@
 #pragma once
 
 #include "stdafx.h"
+#include <atomic>
+
+template<unsigned Variant, auto Function, typename Args = typename FunctionTraits<decltype(Function)>::ArgTypes>
+struct M2VirtualInlineAdapter;
 
 class M2Hook
 {
@@ -42,14 +46,23 @@ public:
     template<typename Function>
     bool Hook(void *addr, Function && function, const char *label = nullptr)
     {
-        auto && hook = safetyhook::InlineHook::create(addr, function);
+        if (m_hooks.contains(function)) {
+            if (label) spdlog::warn("{} hook failed: callback already registered.", label);
+            return false;
+        }
+        auto && hook = safetyhook::InlineHook::create(addr, function, safetyhook::InlineHook::StartDisabled);
 
-        if (label && hook)  spdlog::info("{} hook succeeded.", label);
-        if (label && !hook) spdlog::warn("{} hook failed.", label);
-        if (!hook) return false;
+        // Publish the trampoline before the target can reach the callback.
+        bool enabled = false;
+        if (hook) {
+            auto & stored = m_hooks[function] = std::move(*hook);
+            enabled = static_cast<bool>(stored.enable());
+            if (!enabled) m_hooks.erase(function);
+        }
 
-        m_hooks[function] = std::move(*hook);
-        return true;
+        if (label && enabled)  spdlog::info("{} hook succeeded.", label);
+        if (label && !enabled) spdlog::warn("{} hook failed.", label);
+        return enabled;
     }
 
     bool MidHook(const char *signature, std::ptrdiff_t offset, safetyhook::MidHookFn function, const char *label = nullptr)
@@ -62,14 +75,28 @@ public:
 
     bool MidHook(void *addr, safetyhook::MidHookFn function, const char *label = nullptr)
     {
+        if (m_midHooks.contains(addr)) {
+            if (label) spdlog::warn("{} hook failed: address already hooked.", label);
+            return false;
+        }
         auto && hook = safetyhook::MidHook::create(addr, function);
 
         if (label && hook)  spdlog::info("{} hook succeeded.", label);
         if (label && !hook) spdlog::warn("{} hook failed.", label);
         if (!hook) return false;
 
-        m_midHooks[function] = std::move(*hook);
+        m_midHooks[addr] = std::move(*hook);
         return true;
+    }
+
+    void ClearHooks()
+    {
+        m_midHooks.clear();
+        m_hooks.clear();
+        std::lock_guard lock(m_virtualInlineMutex);
+        m_virtualInlineHooks.clear();
+        m_virtualInlineTargets.clear();
+        m_hasVirtualInlineHooks = false;
     }
 
     template<typename Object>
@@ -93,6 +120,71 @@ public:
             return false;
         }
 
+        const auto index = VirtualMethodIndex(method, label);
+        if (!index) return false;
+        auto && hook = safetyhook::create_vm(m_vmtHooks[object], *index, function);
+
+        if (label) spdlog::info("{} (# {}) hook succeeded.", label, *index);
+
+        m_vmHooks[function] = std::move(hook);
+        return true;
+    }
+
+    template<unsigned Variant, auto Function, typename Object, typename Method>
+    bool VirtualInlineHook(Object *object, Method method, const char *label = nullptr)
+    {
+        using Adapter = M2VirtualInlineAdapter<Variant, Function>;
+        Adapter::Owner = this;
+        return VirtualInlineHook(object, method, Adapter::Call, label);
+    }
+
+    template<typename Object, typename Method, typename Function>
+    bool VirtualInlineHook(Object *object, Method method, Function function, const char *label = nullptr)
+    {
+        const auto index = VirtualMethodIndex(method, label);
+        if (!index) return false;
+        void *target = (*reinterpret_cast<void ***>(object))[*index];
+        std::lock_guard lock(m_virtualInlineMutex);
+        if (const auto found = m_virtualInlineTargets.find(target); found != m_virtualInlineTargets.end())
+        {
+            if (found->second != *index)
+            {
+                if (label) spdlog::warn("{} hook failed: shared implementation has incompatible virtual slots.", label);
+                return false;
+            }
+            if (label) spdlog::info("{} (# {}) hook succeeded (shared implementation).", label, *index);
+            return true;
+        }
+        if (m_virtualInlineHooks.contains(function))
+        {
+            if (label) spdlog::warn("{} hook failed: callback already registered.", label);
+            return false;
+        }
+        auto created = safetyhook::InlineHook::create(target, function, safetyhook::InlineHook::StartDisabled);
+        if (!created)
+        {
+            if (label) spdlog::warn("{} hook failed: could not create hook.", label);
+            return false;
+        }
+        auto hook = std::make_shared<safetyhook::InlineHook>(std::move(*created));
+        m_virtualInlineHooks.emplace(function, hook);
+        m_hasVirtualInlineHooks = true;
+        const auto enabled = hook->enable();
+        if (!enabled)
+        {
+            m_virtualInlineHooks.erase(function);
+            m_hasVirtualInlineHooks = !m_virtualInlineHooks.empty();
+            if (label) spdlog::warn("{} hook failed: could not enable hook.", label);
+            return false;
+        }
+        m_virtualInlineTargets.emplace(target, *index);
+        if (label) spdlog::info("{} (# {}) hook succeeded.", label, *index);
+        return true;
+    }
+private:
+    template<typename Method>
+    static std::optional<unsigned> VirtualMethodIndex(Method method, const char *label)
+    {
         ZydisDecoder decoder {};
         ZyanStatus status;
 
@@ -103,7 +195,7 @@ public:
 #endif
         if (!ZYAN_SUCCESS(status)) {
             if (label) spdlog::warn("{} hook failed.", label);
-            return false;
+            return std::nullopt;
         }
 
         unsigned char *thunk = reinterpret_cast<unsigned char *&>(method);
@@ -116,20 +208,15 @@ public:
                     &instruction)
             )) {
                 if (label) spdlog::warn("{} hook failed.", label);
-                return false;
+                return std::nullopt;
             }
             thunk += instruction.length;
         }
 
-        unsigned index = static_cast<unsigned>(instruction.raw.disp.value) / sizeof(uintptr_t);
-        auto && hook = safetyhook::create_vm(m_vmtHooks[object], index, function);
-
-        if (label) spdlog::info("{} (# {}) hook succeeded.", label, index);
-
-        m_vmHooks[function] = std::move(hook);
-        return true;
+        return static_cast<unsigned>(instruction.raw.disp.value / static_cast<int64_t>(sizeof(uintptr_t)));
     }
 
+public:
     template<typename Object, typename Function>
     bool VirtualHook(Object && object, unsigned index, Function && function, const char *label = nullptr)
     {
@@ -148,6 +235,32 @@ public:
     template<typename Return, typename Function, typename ... Args>
     Return VirtualInvoke(Function && function, Args ... args)
     {
+        if (m_hasVirtualInlineHooks)
+        {
+            std::shared_ptr<safetyhook::InlineHook> inlineHook;
+            {
+                std::lock_guard lock(m_virtualInlineMutex);
+                void *key = function;
+                for (auto *call = m_virtualInlineCall; call; call = call->Previous)
+                    if (call->Owner == this && call->Function == key)
+                    {
+                        key = call->Key;
+                        break;
+                    }
+                if (const auto found = m_virtualInlineHooks.find(key); found != m_virtualInlineHooks.end())
+                    inlineHook = found->second;
+            }
+            if (inlineHook) {
+                if constexpr (CallingConvention_v<Function> == CallingConvention::Fastcall)
+                    return inlineHook->fastcall<Return>(std::forward<Args>(args) ...);
+                else if constexpr (CallingConvention_v<Function> == CallingConvention::Stdcall)
+                    return inlineHook->stdcall<Return>(std::forward<Args>(args) ...);
+                else if constexpr (CallingConvention_v<Function> == CallingConvention::Cdecl)
+                    return inlineHook->ccall<Return>(std::forward<Args>(args) ...);
+                else
+                    return inlineHook->call<Return>(std::forward<Args>(args) ...);
+            }
+        }
         auto & hook = m_vmHooks[function];
         if constexpr (CallingConvention_v<Function> == CallingConvention::Fastcall) {
             return hook.fastcall<Return>(std::forward<Args>(args) ...);
@@ -183,6 +296,21 @@ public:
         return hook.call<Return>(std::forward<Args>(args) ...);
     }
 
+    // The callback of a thiscall target is declared __fastcall(this, edx, ...),
+    // so its own convention cannot name the one the original expects.
+    template<typename Return, typename Function, typename ... Args>
+    Return InvokeThis(Function && function, Args ... args)
+    {
+        return m_hooks[function].thiscall<Return>(std::forward<Args>(args) ...);
+    }
+
+    // For originals whose register convention only hand-written assembly can express.
+    template<typename Function>
+    uintptr_t Trampoline(Function && function)
+    {
+        return m_hooks[function].trampoline().address();
+    }
+
     uintptr_t Scan(const char *signature, std::ptrdiff_t offset, const char *label = nullptr) const
     {
         uint8_t *result = PatternScan(m_module, signature);
@@ -200,6 +328,45 @@ public:
     {
         auto signature = BufferToPattern(data, size);
         return Scan(signature.c_str(), offset, label);
+    }
+
+    size_t ModuleSize() const
+    {
+        if (!m_module) return 0;
+        const auto *base = reinterpret_cast<const unsigned char *>(m_module);
+        const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
+        const auto *nt = reinterpret_cast<const IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
+        return nt->OptionalHeader.SizeOfImage;
+    }
+
+    bool Contains(uintptr_t address, size_t size) const
+    {
+        const auto base = reinterpret_cast<uintptr_t>(m_module);
+        const auto length = ModuleSize();
+        return address >= base && address - base <= length && size <= length - (address - base);
+    }
+
+    uintptr_t Find(const char *signature, std::ptrdiff_t offset, const char *label = nullptr) const
+    {
+        return FindBuffer(signature, offset, m_module, ModuleSize(), label);
+    }
+
+    uintptr_t FindBuffer(const char *signature, std::ptrdiff_t offset, void *buffer, size_t length, const char *label = nullptr) const
+    {
+        auto *match = PatternScanBuffer(buffer, length, signature, true);
+        if (!match) {
+            if (label) spdlog::warn("{} pattern scan failed: pattern missing or ambiguous.", label);
+            return 0;
+        }
+        const auto position = static_cast<size_t>(match - static_cast<unsigned char *>(buffer));
+        if ((offset < 0 && static_cast<size_t>(-(offset + 1)) + 1 > position)
+            || (offset >= 0 && static_cast<size_t>(offset) >= length - position)) {
+            if (label) spdlog::warn("{} pattern scan failed: offset outside scan range.", label);
+            return 0;
+        }
+        const auto address = reinterpret_cast<uintptr_t>(match) + offset;
+        if (label) spdlog::info("{} is {}.", label, fmt::ptr(reinterpret_cast<void *>(address)));
+        return address;
     }
 
     template <typename ... Types>
@@ -493,7 +660,7 @@ private:
 
     // CSGOSimple's pattern scan
     // https://github.com/OneshotGH/CSGOSimple-master/blob/master/CSGOSimple/helpers/utils.cpp
-    static unsigned char *PatternScanBuffer(void *buffer, size_t size, const char *signature)
+    static unsigned char *PatternScanBuffer(void *buffer, size_t size, const char *signature, bool unique = false)
     {
         auto patternBytes = PatternToByte(signature);
         auto scanBytes = reinterpret_cast<unsigned char *>(buffer);
@@ -501,7 +668,9 @@ private:
         auto s = patternBytes.size();
         auto d = patternBytes.data();
 
-        for (unsigned i = 0; i < size - s; ++i) {
+        if (!buffer || s == 0 || s > size) return nullptr;
+        unsigned char *result = nullptr;
+        for (size_t i = 0; i <= size - s; ++i) {
             bool found = true;
             for (unsigned j = 0; j < s; ++j) {
                 if (scanBytes[i + j] != d[j] && d[j] != -1) {
@@ -510,10 +679,12 @@ private:
                 }
             }
             if (found) {
-                return &scanBytes[i];
+                if (!unique) return &scanBytes[i];
+                if (result) return nullptr;
+                result = &scanBytes[i];
             }
         }
-        return nullptr;
+        return result;
     }
 
     static unsigned char *PatternScan(void *module, const char *signature)
@@ -529,10 +700,81 @@ private:
     HMODULE m_module;
     std::map<void *, safetyhook::InlineHook> m_hooks;
     std::map<void *, safetyhook::MidHook>    m_midHooks;
+    template<unsigned Variant, auto Function, typename Args> friend struct M2VirtualInlineAdapter;
+    struct VirtualInlineCall
+    {
+        M2Hook *Owner;
+        void *Function;
+        void *Key;
+        const void *Object;
+        VirtualInlineCall *Previous;
+    };
+    inline static thread_local VirtualInlineCall *m_virtualInlineCall = nullptr;
+    std::atomic<bool> m_hasVirtualInlineHooks = false;
+    std::mutex m_virtualInlineMutex;
+    std::map<void *, std::shared_ptr<safetyhook::InlineHook>> m_virtualInlineHooks;
+    std::map<void *, unsigned> m_virtualInlineTargets;
     union {
         struct {
             std::map<void *, safetyhook::VmtHook> m_vmtHooks;
             std::map<void *, safetyhook::VmHook>  m_vmHooks;
         };
     };
+};
+
+template<unsigned Variant, auto Function, typename... Args>
+struct M2VirtualInlineAdapter<Variant, Function, std::tuple<Args...>>
+{
+    using Traits = FunctionTraits<decltype(Function)>;
+    using Return = typename Traits::ReturnType;
+    static_assert(!Traits::IsVariadic, "Virtual-inline adapters require fixed-argument callbacks.");
+    inline static M2Hook *Owner = nullptr;
+
+private:
+    static Return Invoke(Args... args)
+    {
+        const void *object = std::get<0>(std::forward_as_tuple(args...));
+        auto *previous = M2Hook::m_virtualInlineCall;
+        // Dispatch wrappers can forward to another intercepted implementation of the same method.
+        for (auto *call = previous; call; call = call->Previous)
+            if (call->Owner == Owner && call->Function == reinterpret_cast<void *>(Function) && call->Object == object)
+                return Owner->VirtualInvoke<Return>(Call, args...);
+        M2Hook::VirtualInlineCall call { Owner, reinterpret_cast<void *>(Function),
+            reinterpret_cast<void *>(Call), object, previous };
+        struct Scope
+        {
+            M2Hook::VirtualInlineCall *Previous;
+            ~Scope() { M2Hook::m_virtualInlineCall = Previous; }
+        } scope { previous };
+        M2Hook::m_virtualInlineCall = &call;
+        return Function(args...);
+    }
+
+    static Return __cdecl CallCdecl(Args... args) noexcept(Traits::IsNoexcept)
+    {
+        return Invoke(args...);
+    }
+
+    static Return __stdcall CallStdcall(Args... args) noexcept(Traits::IsNoexcept)
+    {
+        return Invoke(args...);
+    }
+
+    static Return __fastcall CallFastcall(Args... args) noexcept(Traits::IsNoexcept)
+    {
+        return Invoke(args...);
+    }
+
+public:
+    static constexpr auto Call = [] {
+        if constexpr (Traits::CallingConvention == CallingConvention::Fastcall)
+            return CallFastcall;
+        else if constexpr (Traits::CallingConvention == CallingConvention::Stdcall)
+            return CallStdcall;
+        else {
+            static_assert(Traits::CallingConvention == CallingConvention::Cdecl,
+                "Virtual-inline adapters support cdecl, stdcall and fastcall callbacks.");
+            return CallCdecl;
+        }
+    }();
 };

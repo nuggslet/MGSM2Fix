@@ -17,7 +17,7 @@ void M2Utils::CreateSteamAppId() // automatically creates a steam_appid.txt so w
     if (file == INVALID_HANDLE_VALUE) {
         const DWORD error = GetLastError();
         if (error != ERROR_FILE_EXISTS && error != ERROR_ALREADY_EXISTS) {
-            spdlog::warn("[Steam Debug AppID] Could not create {} (error {}).", path.string(), error);
+            spdlog::warn("[Steam] Could not create {} (Windows error {}).", path.string(), error);
         }
         return;
     }
@@ -29,10 +29,10 @@ void M2Utils::CreateSteamAppId() // automatically creates a steam_appid.txt so w
     CloseHandle(file);
 
     if (success && written == appId.size()) {
-        spdlog::info("[Steam Debug AppID] Created steam_appid.txt for {} (AppID: {})", game->title, game->id);
+        spdlog::info("[Steam] Created steam_appid.txt for {} (app {}).", game->title, game->id);
     }
     else {
-        spdlog::warn("[Steam Debug AppID] Could not write {} (error {}).", path.string(), error);
+        spdlog::warn("[Steam] Could not write {} (Windows error {}).", path.string(), error);
     }
 }
 

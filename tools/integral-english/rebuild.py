@@ -18,8 +18,9 @@ import sys
 import tarfile
 import zipfile
 from iso import Disc
-from portio import (INTEGRAL_IMAGES, USA_IMAGES, stage, relocation, sha256,
+from portio import (INTEGRAL_IMAGES, stage, relocation, sha256,
                     read_ppf, ppf as make_ppf, blockcheck_of, add_blockcheck)
+from m2archive import open_rom
 import rawdisc
 from workdir import WORK, require_game, require_decomp
 
@@ -58,18 +59,39 @@ def run(args, cwd, env, log):
 
 
 def source_hashes():
-    return {p.name: sha256(p.read_bytes()) for p in sorted(TOOLS.iterdir())
+    hashes = {p.name: sha256(p.read_bytes()) for p in sorted(TOOLS.iterdir())
             if p.suffix in ('.py', '.patch', '.json') or p.name.startswith('PACKAGE-README')}
+    protocol = TOOLS.parent.parent/'src/games/mgs1/mgs1_disc_change.h'
+    hashes['../../src/games/mgs1/mgs1_disc_change.h'] = sha256(protocol.read_bytes())
+    return hashes
+
+
+def configure_collection_hooks(decomp, variant):
+    constants = {}
+    for path, name in (
+        ('source/onoda/option/opt.c', 'OPTION_MC_CONTROL_SETTINGS'),
+        ('source/onoda/abst/ab_ch.c', 'ABST_MC_DISC_CHANGE'),
+    ):
+        source = decomp/path
+        text = source.read_text(encoding='utf-8')
+        original = '#define %s 1' % name
+        assert text.count(original) == 1, '%s constant moved' % path
+        enabled = 0 if variant == 'raw' else 1
+        source.write_text(text.replace(original, '#define %s %d' % (name, enabled)), encoding='utf-8')
+        constants[name] = enabled
+    return constants
 
 
 def extract(game, work, executables):
     inputs = {}
-    for prefix, container, bases, boots in (
-        ('int', 'windata/dlc/dlc_japan.bin', INTEGRAL_IMAGES, ('SLPM_862.47','SLPM_862.48')),
-        ('usa', 'windata/alldata.bin', USA_IMAGES, ('SLUS_005.94','SLUS_007.76'))):
-        for disc, (base, boot) in enumerate(zip(bases, boots), 1):
-            image = Disc(game/container, base)
+    for prefix, rom_prefix, boots in (
+        ('int', 'INTEGRAL', ('SLPM_862.47','SLPM_862.48')),
+        ('usa', 'MGS_US', ('SLUS_005.94','SLUS_007.76'))):
+        for disc, boot in enumerate(boots, 1):
+            image = open_rom('%s_DISC%d-washed.bin' % (rom_prefix, disc), game)
             try:
+                container = str(Path(image.f.name).relative_to(game))
+                base = image.base
                 files = {n.upper(): (l,s) for n,l,s,d in image.walk() if not d}
                 for name, key in ((prefix+str(disc)+'_stage.dir','/MGS/STAGE.DIR;1'),
                                   (('us' if prefix=='usa' else prefix)+str(disc)+'.exe','/MGS/'+boot+';1')):
@@ -88,13 +110,12 @@ def extract(game, work, executables):
                                         source=source, lba=lba, bytes=size, sha256=sha256(data))
             finally:
                 image.f.close()
-    # The VR disc is a third and fourth image, inside the same two containers.
-    # vrlib knows where; this only needs STAGE.DIR out of each.
-    from vrlib import INT_VR_BASE, USA_VR_BASE
-    for name, container, base in (('vrint_stage.dir', 'windata/dlc/dlc_japan.bin', INT_VR_BASE),
-                                  ('vrus_stage.dir', 'windata/alldata.bin', USA_VR_BASE)):
-        image = Disc(game/container, base)
+    for name, rom in (('vrint_stage.dir', 'INTEGRAL_DISC3-washed.bin'),
+                       ('vrus_stage.dir', 'mgs-vr-missions-ripped-washed.bin')):
+        image = open_rom(rom, game)
         try:
+            container = str(Path(image.f.name).relative_to(game))
+            base = image.base
             lba, size = next((l, s) for n, l, s, d in image.walk()
                              if not d and n.upper() == '/MGS/STAGE.DIR;1')
             data = image.read(lba, size)
@@ -118,6 +139,15 @@ def place(target, data, block):
         data = add_blockcheck(data, block)
     target.write_bytes(data)
     return data
+
+
+def write_legacy_manifest(folder, paths, group):
+    """Declare ordered members by content, not by a loader filename special case."""
+    members = sorted(paths, key=lambda path: path.name)
+    manifest = dict(schema=1, ordered_groups=[dict(id=group, patches=[
+        dict(file=path.name, sha256=sha256(path.read_bytes())) for path in members])])
+    (folder/'ketchup-legacy.json').write_text(
+        json.dumps(manifest, indent=2)+'\n', encoding='utf-8')
 
 
 def raw_tails(name, description, image_path, base, folder, substitutes, block, report):
@@ -199,7 +229,7 @@ def main():
         elif sha256(path.read_bytes()) != expected: errors.append('unsupported retail executable: ' + str(path))
     for directory in ('psyq_4.3', 'psyq_4.4', 'psyq_4.5', 'aspsx'):
         if not (psyq / directory).is_dir(): errors.append('missing SDK directory: ' + str(psyq / directory))
-    for package in ('Pillow', 'ninja'):
+    for package in ('Pillow', 'ninja', 'Jinja2'):
         try: importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError: errors.append('missing Python package: ' + package)
     revision = subprocess.run(['git', '-C', str(source), 'cat-file', '-e', BASE + '^{commit}'], capture_output=True)
@@ -223,7 +253,7 @@ def main():
                                      capture_output=True,text=True).stdout.strip()
                       or 'unknown',
         python=sys.version, packages={n:importlib.metadata.version(n)
-                                    for n in ('Pillow','ninja')}, inputs={}, outputs={})
+                                    for n in ('Pillow','ninja','Jinja2')}, inputs={}, outputs={})
     report['sources'] = source_hashes()
     report['sdk_files'] = {p.relative_to(psyq).as_posix():sha256(p.read_bytes())
                            for p in sorted(psyq.rglob('*'))
@@ -238,17 +268,10 @@ def main():
     patch = TOOLS/'decomp-overlay-changes.patch'
     run(['git','apply','--check',patch],decomp,env,log)
     run(['git','apply',patch],decomp,env,log)
-    # The second variant constant lives in the decomp, not in a tool: opt.c
-    # reproduces the collection's KEY CONFIG doorbell, which a raw PSX disc has
-    # nothing to intercept and no RAM at 0x80200000 to write. Flip it in the
-    # isolated export so the compiled overlay matches the variant.
-    optc = decomp/'source/onoda/option/opt.c'
-    want = '#define OPTION_MC_CONTROL_SETTINGS %d' % (0 if args.variant == 'raw' else 1)
-    text = optc.read_text(encoding='utf-8')
-    assert text.count('#define OPTION_MC_CONTROL_SETTINGS 1') == 1, 'opt.c constant moved'
-    optc.write_text(text.replace('#define OPTION_MC_CONTROL_SETTINGS 1', want), encoding='utf-8')
-    report['variant_constants'] = {'OPTION_MC_CONTROL_SETTINGS': 0 if args.variant == 'raw' else 1,
-                                   'SC_KEEP_LINES': 6 if args.variant == 'raw' else 4}
+    protocol = TOOLS.parent.parent/'src/games/mgs1/mgs1_disc_change.h'
+    (decomp/'source/include/mgs1_disc_change.h').write_bytes(protocol.read_bytes())
+    report['variant_constants'] = configure_collection_hooks(decomp, args.variant)
+    report['variant_constants']['SC_KEEP_LINES'] = 6 if args.variant == 'raw' else 4
     # Exported build.py normally builds/compares the entire matching game.
     # Stop after generation so only the three changed overlays are compiled.
     generator = decomp/'build/build.py'
@@ -332,6 +355,8 @@ def main():
                     item['difference_count'] = len(mismatch)
                     item['difference_addresses'] = [hex(p) for p in sorted(mismatch)[:12]]
                 report['outputs'][name] = item
+            if not raw:
+                write_legacy_manifest(target, target.glob('*_en_*.ppf'), 'integral-english')
             if raw:
                 # The executable's ISO extent is zero-filled in the collection's
                 # image, so the retail file goes back before any sum is taken;
@@ -385,6 +410,9 @@ def main():
                 assert not problems, (path.name, problems)
                 report['outputs'][path.name] = dict(sha256=sha256(path.read_bytes()),
                     bytes=path.stat().st_size, records=n, changed_bytes=len(effects(path, vrimage)))
+            members = list(vrmods.glob('*_en_*.ppf'))
+            members.append(vrmods/'INTEGRAL_vr_fix_grenade_delay_english.ppf')
+            write_legacy_manifest(vrmods, members, 'integral-english')
         if raw:
             # Include the standalone correction in raw packages. Use payload
             # records only: the final shared ECC pass must include every English

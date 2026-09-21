@@ -26,7 +26,8 @@ See [MGSPatriotFix](https://github.com/ShizCalev/MGSPatriotFix) for games in the
 
 ## Bugfixes
 - Fixes audio distortion in Castlevania Anniversary Collection & Contra Anniversary Collection on stereo audio devices/headphones.
-- Fixes G-Darius HD launching partially offscreen in mixed resolution multi-monitor enviroments.
+- Fixes G-Darius HD launching partially offscreen in mixed resolution multi-monitor environments.
+- Fixes MGS 1 movies (e.g. Liquid's, Naomi's and the credits) showing a black screen at high resolutions.
 - Fixes Alt-F4 sometimes leaving the game stuck running in the background & needing to use task manager to actually exit.
 
 ## Shared Features
@@ -34,15 +35,25 @@ See [MGSPatriotFix](https://github.com/ShizCalev/MGSPatriotFix) for games in the
 - CRT gamma correction.
 - Corrects the monitor going to sleep during long periods with no input (e.g. during cutscenes).
 - Skip intro logos / legal notices.
+- Modding / romhack loading support (via Ketchup - see below).
 - Debug features
 
 ## MGS1 Specific Features
-- Control over Master Collection game patches.
-- Modding / romhack loading support (via Ketchup - see below)
+- Widescreen support, including a widescreen HUD fix.
+- 60 FPS rendering.
+- PAL versions at 60 Hz.
+- First-person gameplay.
+- Freecam.
+- Original PlayStation dithering, with an adjustable pattern size for high resolutions (also in MGS 4's flashback).
+- Original PlayStation reverb, fixing sounds such as the chaff grenade (also in MGS 4's flashback).
+- Restores original PlayStation content changed by the Master Collection (Johnny's mosaic and underpants, ghosts and medicine).
+- Fixes thin textured lines (e.g. on the briefing screen) and the USA brightness help text.
+- Control over Master Collection game patches and high-resolution textures.
+- English text for MGS Integral (see below).
+- Cheats for unlocking VR missions, extras and title screen bonuses, and for giving items and weapons.
 - Developer Stage Select
 - Fixes analog input range / deadzone
 - Launcher skip (boots last launched game version)
-
 
 ## Installation
 - Grab the latest release of MGSM2Fix from [here](https://github.com/nuggslet/MGSM2Fix/releases) - or the preview release if you're feeling adventurous.
@@ -50,14 +61,44 @@ See [MGSPatriotFix](https://github.com/ShizCalev/MGSPatriotFix) for games in the
 
 ### Steam Deck/Linux additional instructions
 - Open up the Steam game properties and put `WINEDLLOVERRIDES="dinput8=n,b;d3d11=n,b" %command%` in the launch options.
+- If installed as part of MGS 4, use `WINEDLLOVERRIDES="dinput8=n,b;d3d11=n,b;winmm=n,b" %command%` instead for MGSPatriotFix compatibility.
 
 ## Configuration
 - See **MGSM2Fix.ini** to adjust settings for the fix.
+- **MGSM2Fix.ini** is read once when the game starts, so restart the game after changing any setting.
 
-## Modding (MGS 1; Ketchup)
-'Ketchup' is a mod loader for MGS 1 in the Master Collection.
+## MGS 1 Settings
+The settings below are in **MGSM2Fix.ini**. See [MGS 1 features in detail](docs/MGS1-features.md) for how they work.
 
-It currently supports PPF3 format mods to each ISO under the following folders in the "**steamapps\common\MGS1**" directory:
+### 60 FPS
+Set `RenderFPS = 60` under `[Game]`. The game still runs at its original speed; camera and character movement are smoothed in between.
+The HUD, movies and some effects stay at their original frame rate.
+PAL versions also need `PAL60` (below).
+
+### PAL 60 Hz
+Set `PAL60 = true` under `[Game]` to run the PAL versions of the main game (UK, DE, FR, IT and ES) and PAL Special Missions at 60 Hz instead of 50 Hz.
+Gameplay runs at about 30 FPS instead of 25 FPS. Cutscenes, movies and subtitles keep their original timing, and memory card saves are unaffected.
+
+### First-person
+Set `FirstPerson = true` under `[Game]`, then double-tap the first-person button (**Triangle** by default) to enter or leave first-person mode.
+Forward/back moves Snake and left/right turns him; hold the first-person button to aim.
+It works in the main game of every version, including Integral, but not the VR missions.
+
+### Freecam
+Set `Enabled = true` under `[Freecam]`, then press **F9** in game to toggle the camera.
+Hold the **left mouse** button to aim, use **WASD** to move, **Q/E** to move down/up, and hold **Shift** to move faster.
+The game keeps running while the freecam is on, and those keys don't reach the game; arrow keys and controllers still control the game.
+
+### Official patches and textures
+`[Official Patches]` and `[Official Textures]` turn groups of the Master Collection's own patches and high-resolution textures on or off.
+Changing the in-game controller icon setting applies the matching patches and textures straight away.
+See [MGS 1 official patches](docs/MGS1-official-patches.md) for what each group contains.
+
+## Modding (Ketchup)
+'Ketchup' is a mod loader for MGS 1 and the other games in the supported collections.
+
+### MGS 1 PPF mods
+It supports PPF3 format mods to each ISO under the following folders in the "**steamapps\common\MGS1**" directory:
 ```
   mods\INTEGRAL\INTEGRAL\0\
   mods\INTEGRAL\INTEGRAL\1\
@@ -83,10 +124,29 @@ Where `0` and `1` refer to disk 1 and disk 2 respectively.
 
 See [makeppf](https://github.com/meunierd/ppf) for creating PPF3 patches/mods. PPF3 mods derived from original PSX CD releases should work correctly with Master Collection.
 
-If your mods conflict with the built-in Master Collection patches, for the time being it may be useful to enable the `DisableRAM` and `DisableCDROM` settings in **MGSM2Fix.ini**.
-Once all of the Master Collection patches have been identified and grouped (please help, there are lots!) this heavy-handed approach should no longer be necessary.
+With `Enabled = true` under `[Ketchup]`, a whole-disc `.xdelta` mod can also be placed in these folders, on its own or together with PPF3 mods.
 
-Additional mod formats may be supported in future.
+If your mods conflict with the built-in Master Collection patches, it may be useful to turn off the matching group under `[Official Patches]`, or as a last resort to enable the `DisableRAM` and `DisableCDROM` settings in **MGSM2Fix.ini**.
+
+Translation mods that change the game's font or character encoding may also need `DisableFont = true`.
+
+See [Ketchup for MGS 1 in detail](docs/Ketchup-MGS1.md) for how these mods are loaded.
+
+### Mod packages
+With `Enabled = true` under `[Ketchup]`, mod packages can be loaded for MGS 1 and the games in the other supported collections (except MGS 4's MGS 1 flashback).
+A package is a folder containing a `ketchup.json` file and its patches (PPF3, IPS, IPS32, BPS or xdelta), placed in the game's folder under `mods\`, e.g.:
+```
+  mods\AkumajouDraculaFc\USA\MyMod\ketchup.json
+```
+The game folders use each collection's own internal names.
+See [Making Ketchup mod packages](docs/Ketchup-packages.md) for the folder of each game and how to write `ketchup.json`,
+and the [Ketchup collection notes](docs/Ketchup-collections.md) for what each collection supports.
+
+Arcade mods that change program code run on a generic CPU core and may be slower.
+
+### Asset overlays
+With `AssetOverlays = true` under `[Ketchup]`, replacement game assets can be loaded from `mods\ASSETS\<mod name>\json\` or `mods\ASSETS\<mod name>\raw\`.
+See [archive asset overlays](docs/Ketchup-collections.md#archive-asset-overlays) for the details.
 
 ## Integral English text
 MGSM2Fix includes a port of MGS1 (USA)'s English text into **MGS Integral** (the
@@ -95,10 +155,10 @@ every string is copied verbatim from the USA disc, and Integral-only material
 with no English counterpart stays Japanese.
 
 It ships as Ketchup PPF3 mods, built from your own game data rather than
-distributed here — the tooling and instructions are in the source repository,
+distributed here - the tooling and instructions are in the source repository,
 under [`tools/integral-english/`](tools/integral-english/README.md).
-With the package's `mods` folder in place, `IntegralEnglishPatch`,
-`IntegralVREnglishPatch` and `GrenadeDelayFix` in **MGSM2Fix.ini** enable it;
+With the package's `mods` folder in place, `IntegralEnglish`,
+`IntegralVREnglish` and `GrenadeDelayFix` in **MGSM2Fix.ini** enable it;
 `EnglishText` selects Integral's own subtitle language, which is a separate
 setting.
 
@@ -110,8 +170,11 @@ no Master Collection or MGSM2Fix needed to play the result. That tooling ships
 with the source rather than with releases: download the source and read
 [`tools/integral-english/PACKAGE-README-raw.txt`](tools/integral-english/PACKAGE-README-raw.txt).
 
+## Building
+See [Building](docs/Building.md).
+
 ## Known Issues
-Please report any issues you see.
+Please report any issues you see on [GitHub](https://github.com/nuggslet/MGSM2Fix/issues).
 This list will contain bugs which may or may not be fixed.
 
 ## Screenshots
@@ -122,14 +185,15 @@ This list will contain bugs which may or may not be fixed.
 
 ## Credits
 Many thanks to [@Lyall](https://github.com/Lyall) and co. for MGSHDFix, from which this project derives its general structure; <br />
-[@ShizCalev/Afevis](https://github.com/shizcalev), [@Bud11](https://github.com/bud11) and [@orzcode](https://github.com/orzcode) for contributing fixes and being generally helpful; <br />
+[@ShizCalev/Afevis](https://github.com/shizcalev), [@TideGear](https://github.com/TideGear), [@Bud11](https://github.com/bud11) and [@orzcode](https://github.com/orzcode) for contributing fixes and being generally helpful; <br />
 Countless people in the MGN Discord for testing and encouraging the project along; <br />
 [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) for ASI loading; <br />
 [inipp](https://github.com/mcmtroffaes/inipp) for **MGSM2Fix.ini** reading; <br />
 [spdlog](https://github.com/gabime/spdlog) for logging; <br />
 [safetyhook](https://github.com/cursey/safetyhook) for hooking; <br />
-[Squirrel](http://squirrel-lang.org/) for one at least two virtual machines this project tinkers with; <br />
+[Squirrel](http://squirrel-lang.org/) for at least two virtual machines this project tinkers with; <br />
 [Sqrat](https://scrat.sourceforge.net/index.html) for Squirrel bindings in C++; <br />
-[FunctionTraits](https://github.com/HexadigmSystems/FunctionTraits) for improving the safetyhook calling convention experience. <br />
+[FunctionTraits](https://github.com/HexadigmSystems/FunctionTraits) for improving the safetyhook calling convention experience; <br />
+[xdelta3](https://github.com/jmacd/xdelta), [XZ Utils](https://github.com/tukaani-project/xz) and [zlib](https://github.com/madler/zlib) for Ketchup patch decoding; <br />
+[webmdshow](https://github.com/webmproject/webmdshow) for VP9 video decoding. <br />
 Gamma correction ported from MGSHDFix & based off [SweetFX Shader Suite by CeeJay.dk](https://github.com/CeeJayDK/SweetFX). <br />
-

@@ -1,6 +1,7 @@
 /*	see copyright notice in squirrel.h */
 #ifndef _SQCLASS_H_
 #define _SQCLASS_H_
+#include "../../../m2fix/sq_lifetime_trace.h"
 
 template <Squirk Q>
 struct SQInstance;
@@ -153,6 +154,8 @@ public:
 		return false;
 	}
 	void Release() {
+		SQLifetimeTrace::Event("instance.release", static_cast<int>(Q), this,
+			SQDelegable<Q>::_sharedstate, nullptr, SQDelegable<Q>::_uiRef, _class, _userpointer);
 		SQDelegable<Q>::_uiRef++;
 #ifdef _SQ_M2
 		if (_hook) { _hook(_userpointer,0); _hook=NULL; }
@@ -162,6 +165,8 @@ public:
 		SQDelegable<Q>::_uiRef--;
 		if(SQDelegable<Q>::_uiRef > 0) return;
 		SQInteger size = _memsize;
+		SQLifetimeTrace::Event("instance.release.destroy", static_cast<int>(Q), this,
+			SQDelegable<Q>::_sharedstate, nullptr, SQDelegable<Q>::_uiRef, _class, _userpointer);
 		this->~SQInstance();
 		SQ_FREE(this, size);
 	}

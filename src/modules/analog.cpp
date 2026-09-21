@@ -1,87 +1,112 @@
 #include "analog.h"
 
 #include "m2fix.h"
+#include "mgs1_freecam.h"
 
-#include "sqemutask.h"
-#include "mgs1.h"
+#define DIRECTINPUT_VERSION 0x0800
+#include <dinput.h>
+#pragma comment(lib, "dxguid.lib")
 
-#include "sqinput.h"
-#include "sqinputhub.h"
+namespace
+{
+    M2Hook &InputHooks()
+    {
+        static auto &hooks = M2Hook::GetInstance("mgs1_freecam_input", GetModuleHandleW(nullptr));
+        return hooks;
+    }
 
-unsigned char *Analog_PadPTR;
+    template<typename Device>
+    HRESULT WINAPI KeyboardState(Device *device, DWORD size, void *data)
+    {
+        const auto result = InputHooks().VirtualInvoke<HRESULT>(KeyboardState<Device>, device, size, data);
+        if (SUCCEEDED(result) && data && size == 256 && MGS1Freecam::CapturesInput()) {
+            DIDEVCAPS caps {};
+            caps.dwSize = sizeof(caps);
+            if (FAILED(device->GetCapabilities(&caps))) {
+                MGS1Freecam::Disable("cannot identify the DirectInput keyboard");
+            } else if (GET_DIDEVICE_TYPE(caps.dwDevType) == DI8DEVTYPE_KEYBOARD) {
+                MGS1Freecam::FilterKeyboard(std::span<unsigned char, 256>(static_cast<unsigned char *>(data), 256));
+            }
+        }
+        return result;
+    }
+
+    template<typename Input, typename Device>
+    HRESULT WINAPI CreateKeyboard(Input *input, REFGUID guid, Device **device, IUnknown *outer)
+    {
+        // The invoke helper forwards by value; native REFGUID arguments need their ABI pointer.
+        const auto result = InputHooks().VirtualInvoke<HRESULT>(CreateKeyboard<Input, Device>,
+            input, &guid, device, outer);
+        if (SUCCEEDED(result) && device && *device && IsEqualGUID(guid, GUID_SysKeyboard)
+            && !InputHooks().VirtualInlineHook<0, KeyboardState<Device>>(
+                *device, &Device::GetDeviceState, "[MGS 1] [Freecam] Keyboard control filter"))
+            spdlog::warn("[MGS 1] [Freecam] Cannot block freecam keys; the game will also receive them while freecam is on.");
+        return result;
+    }
+
+    HRESULT WINAPI CreateInput(HINSTANCE instance, DWORD version, REFIID iid, void **input, IUnknown *outer)
+    {
+        const auto result = InputHooks().Invoke<HRESULT>(CreateInput, instance, version, &iid, input, outer);
+        if (SUCCEEDED(result) && input && *input) {
+            bool hooked = false;
+            if (IsEqualIID(iid, IID_IDirectInput8A))
+                hooked = InputHooks().VirtualInlineHook<0, CreateKeyboard<IDirectInput8A, IDirectInputDevice8A>>(
+                    static_cast<IDirectInput8A *>(*input), &IDirectInput8A::CreateDevice,
+                                        "[MGS 1] [Freecam] Keyboard device creation");
+            else if (IsEqualIID(iid, IID_IDirectInput8W))
+                hooked = InputHooks().VirtualInlineHook<0, CreateKeyboard<IDirectInput8W, IDirectInputDevice8W>>(
+                    static_cast<IDirectInput8W *>(*input), &IDirectInput8W::CreateDevice,
+                    "[MGS 1] [Freecam] Keyboard device creation");
+            if (!hooked) spdlog::warn("[MGS 1] [Freecam] Cannot block freecam keys; the game will also receive them while freecam is on.");
+        }
+        return result;
+    }
+
+    LRESULT CALLBACK GameWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        if (MGS1Freecam::CapturesMouseMessage(message)) return 0;
+        return InputHooks().Invoke<LRESULT>(GameWindowProc, window, message, wParam, lParam);
+    }
+
+    ATOM WINAPI RegisterInputWindowClass(const WNDCLASSEXA *windowClass)
+    {
+        const auto result = InputHooks().Invoke<ATOM>(RegisterInputWindowClass, windowClass);
+        static WNDPROC hooked = nullptr;
+        if (result && windowClass
+            && windowClass->hInstance == GetModuleHandleW(nullptr)
+            && InputHooks().Contains(reinterpret_cast<uintptr_t>(windowClass->lpfnWndProc), 1)
+            && windowClass->lpfnWndProc != hooked) {
+            if (!hooked && InputHooks().Hook(reinterpret_cast<void *>(windowClass->lpfnWndProc),
+                GameWindowProc, "[MGS 1] [Freecam] Left mouse filter"))
+                hooked = windowClass->lpfnWndProc;
+            else
+                spdlog::warn("[MGS 1] [Freecam] Cannot block the left mouse button; the game will also receive it while freecam is on.");
+        }
+        return result;
+    }
+}
+
+unsigned char *Analog::GetPadState()
+{
+    return PadState;
+}
+
 #ifndef _WIN64
-uintptr_t __fastcall Analog_ReadPad(unsigned char *addr, unsigned int id, unsigned char *state)
+uintptr_t __fastcall Analog::ReadPad(unsigned char *addr, unsigned int id, unsigned char *state)
 #else
-uintptr_t __fastcall Analog_ReadPad(unsigned char *state, unsigned int id, unsigned char *addr)
+uintptr_t __fastcall Analog::ReadPad(unsigned char *state, unsigned int id, unsigned char *addr)
 #endif
 {
-    if (Analog_PadPTR != state) {
+    if (PadState != state) {
         spdlog::info("[Emulator] Pad state is {}.", fmt::ptr(state));
     }
 
-    Analog_PadPTR = state;
+    PadState = state;
 #ifndef _WIN64
-    return M2Hook::GetInstance().Invoke<uintptr_t>(Analog_ReadPad, addr, id, state);
+    return M2Hook::GetInstance().Invoke<uintptr_t>(ReadPad, addr, id, state);
 #else
-    return M2Hook::GetInstance().Invoke<uintptr_t>(Analog_ReadPad, state, id, addr);
+    return M2Hook::GetInstance().Invoke<uintptr_t>(ReadPad, state, id, addr);
 #endif
-}
-
-void MGS1::AnalogLoop()
-{
-    if (!Analog_PadPTR) return;
-
-    SQInputHub<Squirk::Standard>::SetDirectionMerge(0);
-    SQEmuTask<Squirk::Standard>::SetInputDirectionMerge(0);
-
-    SQInputHub<Squirk::Standard>::SetDeadzone(0.0);
-    SQEmuTask<Squirk::Standard>::SetInputDeadzone(0.0);
-
-    SQFloat xL = SQInput<Squirk::Standard>::GetAnalogStickX();
-    SQFloat yL = SQInput<Squirk::Standard>::GetAnalogStickY();
-
-    SQFloat xR = SQInput<Squirk::Standard>::GetRightAnalogStickX();
-    SQFloat yR = SQInput<Squirk::Standard>::GetRightAnalogStickY();
-
-#ifndef _WIN64
-    unsigned base = 0x44;
-#else
-    unsigned base = 0x58;
-#endif
-
-    // Normalize an axis from (-1, 1) to (0, 255) with 128 = center
-    // https://github.com/grumpycoders/pcsx-redux/blob/a072e38d78c12a4ce1dadf951d9cdfd7ea59220b/src/core/pad.cc#L664-L673
-    const auto axisToUint8 = [](float axis) {
-        constexpr float scale = 1.3f;
-        const float scaledValue = std::clamp<float>(axis * scale, -1.0f, 1.0f);
-        return (uint8_t)(std::clamp<float>(std::round(((scaledValue + 1.0f) / 2.0f) * 255.0f), 0.0f, 255.0f));
-    };
-
-    if (SQSystemData<Squirk::Standard>::SettingPad::GetPlaySide_MGS1() == 0) {
-        Analog_PadPTR[base + 0] = axisToUint8(xL);
-        Analog_PadPTR[base + 1] = axisToUint8(yL);
-        Analog_PadPTR[base + 2] = axisToUint8(xR);
-        Analog_PadPTR[base + 3] = axisToUint8(yR);
-
-        for (unsigned int i = base + 4; i < base + 16; i++) {
-            Analog_PadPTR[i] = 128;
-        }
-    }
-    else
-    {
-        for (unsigned int i = base + 0; i < base + 8; i++) {
-            Analog_PadPTR[i] = 128;
-        }
-
-        Analog_PadPTR[base + 8] = axisToUint8(xL);
-        Analog_PadPTR[base + 9] = axisToUint8(yL);
-        Analog_PadPTR[base + 10] = axisToUint8(xR);
-        Analog_PadPTR[base + 11] = axisToUint8(yR);
-
-        for (unsigned int i = base + 12; i < base + 16; i++) {
-            Analog_PadPTR[i] = 128;
-        }
-    }
 }
 
 void Analog::Load()
@@ -92,12 +117,21 @@ void Analog::Load()
     {
         case M2FixGame::MGS1:
         {
+            if (M2Config::bFreecam) {
+                const auto library = LoadLibraryW(L"dinput8.dll");
+                const auto create = library ? GetProcAddress(library, "DirectInput8Create") : nullptr;
+                if (!create || !InputHooks().Hook(create, CreateInput, "[MGS 1] [Freecam] DirectInput8Create"))
+                    spdlog::warn("[MGS 1] [Freecam] Cannot block freecam keys; the game will also receive them while freecam is on.");
+                if (!InputHooks().Hook(reinterpret_cast<void *>(&RegisterClassExA), RegisterInputWindowClass,
+                    "[MGS 1] [Freecam] Game window registration"))
+                    spdlog::warn("[MGS 1] [Freecam] Cannot block the left mouse button; the game will also receive it while freecam is on.");
+            }
 #ifndef _WIN64
             if (M2Config::bAnalog.has_value() && M2Config::bAnalog.value())
             {
                 M2Hook::GetInstance().Hook(
                     "C7 44 24 08 F3 5A 00 00 C7 44 24 0C 00 00 00 00",
-                    0, Analog_ReadPad, "[Analog] sio_read_pad"
+                    0, ReadPad, "[Analog] sio_read_pad"
                 );
 
                 M2Hook::GetInstance().Patch(
@@ -120,7 +154,7 @@ void Analog::Load()
             {
                 M2Hook::GetInstance().Hook(
                     "48 C7 45 F0 F3 5A 00 00 41 0F B6 54 09 45 44 0F",
-                    -0x30, Analog_ReadPad, "[Analog] sio_read_pad"
+                    -0x30, ReadPad, "[Analog] sio_read_pad"
                 );
 
                 M2Hook::GetInstance().Patch(

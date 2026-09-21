@@ -1,0 +1,73 @@
+---
+# Project style for everything outside src/extern. Generated sources carry
+# "// clang-format off" and are left as their generators write them.
+Language: Cpp
+Standard: Latest
+ColumnLimit: 120
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+NamespaceIndentation: All
+IndentCaseLabels: true
+IndentPPDirectives: None
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+
+# Functions, types and namespaces open on their own line; control flow does not.
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Never
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterExternBlock: true
+  BeforeCatch: true
+  BeforeElse: false
+  BeforeLambdaBody: false
+  BeforeWhile: false
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+  SplitEmptyNamespace: false
+
+# One statement per line, and every control body braced.
+InsertBraces: true
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortLambdasOnASingleLine: Inline
+AllowShortEnumsOnASingleLine: true
+
+PointerAlignment: Right
+ReferenceAlignment: Middle
+SpaceAfterTemplateKeyword: false
+SpaceBeforeCpp11BracedList: true
+Cpp11BracedListStyle: false
+AlwaysBreakTemplateDeclarations: Yes
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: BinPack
+
+AlignAfterOpenBracket: DontAlign
+AlignOperands: DontAlign
+AlignTrailingComments: false
+AlignEscapedNewlines: DontAlign
+BreakBeforeBinaryOperators: NonAssignment
+BinPackArguments: true
+BinPackParameters: true
+LambdaBodyIndentation: Signature
+PenaltyReturnTypeOnItsOwnLine: 1000
+PenaltyBreakBeforeFirstCallParameter: 200
+
+# Include order is load-bearing (stdafx.h, Windows.h, then undefs).
+SortIncludes: Never
+ReflowComments: false
+# Log messages and byte patterns stay greppable.
+BreakStringLiterals: false
+...

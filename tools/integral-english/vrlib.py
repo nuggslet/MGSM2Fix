@@ -30,13 +30,12 @@ from workdir import WORK, GAME
 import struct
 import portio
 from iso import Disc
+from m2archive import open_rom
 
 # --------------------------------------------------------------- the discs
 
 INT_CONTAINER = GAME + '/windata/dlc/dlc_japan.bin'
-USA_CONTAINER = GAME + '/windata/alldata.bin'
 INT_VR_BASE = 0x57592000          # SLPM_862.49 image inside dlc_japan.bin
-USA_VR_BASE = 0xD39B7000          # SLUS_009.57 image inside alldata.bin
 VR_EXE_IMAGE = 0x000865F8         # Ketchup: image offset of RAM 0x80010000 (LBA 234)
 VR_EXE_RANGE = 0x99800
 INT_STAGE = WORK + '/vrint_stage.dir'
@@ -60,7 +59,7 @@ def int_disc():
 
 
 def usa_disc():
-    d = Disc(USA_CONTAINER, USA_VR_BASE)
+    d = open_rom('mgs-vr-missions-ripped-washed.bin')
     assert any('SLUS_009.57' in n for n, _, _, _ in d.walk()), 'not the USA VR disc'
     return d
 

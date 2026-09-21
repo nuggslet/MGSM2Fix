@@ -143,6 +143,8 @@ void SQInstance<Q>::Init(SQSharedState<Q> *ss)
 	SQDelegable<Q>::_delegate = _class->_members;
 	INIT_CHAIN();
 	ADD_TO_CHAIN(&SQDelegable<Q>::_sharedstate->_gc_chain, this);
+	SQLifetimeTrace::Event("instance.create", static_cast<int>(Q), this,
+		ss, nullptr, this->_uiRef, _class, _userpointer);
 }
 
 template <Squirk Q>
@@ -172,6 +174,8 @@ SQInstance<Q>::SQInstance(SQSharedState<Q> *ss, SQInstance<Q> *i, SQInteger mems
 template <Squirk Q>
 void SQInstance<Q>::Finalize()
 {
+	SQLifetimeTrace::Event("instance.finalize.begin", static_cast<int>(Q), this,
+		SQDelegable<Q>::_sharedstate, nullptr, this->_uiRef, _class, _userpointer);
 #ifdef _SQ_M2
 	// call release hook before remove class
 	this->_uiRef++;
@@ -183,13 +187,19 @@ void SQInstance<Q>::Finalize()
 	for(SQUnsignedInteger i = 0; i < nvalues; i++) {
 		_values[i] = _null_<Q>;
 	}
+	SQLifetimeTrace::Event("instance.finalize.end", static_cast<int>(Q), this,
+		SQDelegable<Q>::_sharedstate, nullptr, this->_uiRef, _class, _userpointer);
 }
 
 template <Squirk Q>
 SQInstance<Q>::~SQInstance()
 {
+	SQLifetimeTrace::Event("instance.destroy.begin", static_cast<int>(Q), this,
+		SQDelegable<Q>::_sharedstate, nullptr, this->_uiRef, _class, _userpointer);
 	REMOVE_FROM_CHAIN(&SQDelegable<Q>::_sharedstate->_gc_chain, this);
 	if(_class){ Finalize(); } //if _class is null it was already finalized by the GC
+	SQLifetimeTrace::Event("instance.destroy.end", static_cast<int>(Q), this,
+		SQDelegable<Q>::_sharedstate, nullptr, this->_uiRef, _class, _userpointer);
 }
 
 template <Squirk Q>

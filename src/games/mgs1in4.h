@@ -7,6 +7,10 @@
 
 #include "psx.h"
 #include "analog.h"
+#ifdef _WIN64
+#include "mgs1in4_dither.h"
+#include "psx_reverb.h"
+#endif
 #include "sqemutask.h"
 
 class MGS1in4 : public M2Game

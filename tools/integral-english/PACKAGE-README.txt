@@ -7,10 +7,17 @@ Replace the previous package as a complete set, removing its files using its
 SHA256SUMS manifest first. Retain unrelated mods and your settings. Do not mix
 collection/raw variants or older experimental patches such as en_menu3.
 
-This package requires the MGSM2Fix integral-english-text branch (the deferred
-executable RAM mirror and EnglishText) with EnglishText = true. It does not
-include MGSM2Fix itself. Keep DisableRAM and DisableCDROM false for
-achievements; the patches need neither.
+This package requires MGSM2Fix 4.0 or later with EnglishText = true.
+It does not include MGSM2Fix itself. Set IntegralEnglish = true for story discs and
+IntegralVREnglish = true for VR. These controls are in [Patches].
+
+To combine this package with other MGS 1 mods, set Enabled = true in
+[Ketchup]. The ten story English PPFs form one ordered mod, while other mods
+remain independently conflict-checked. Keep the full
+English set and its filenames; do not also install a precombined export.
+Keep your established DisableRAM, DisableCDROM and DisableFont settings when
+replacing another translation. The English patches do not themselves require
+changing these settings.
 
 This is the collection variant: four brightness-help lines, KEY CONFIG handed to
 the collection's Control Settings panel, and no en_menu3 (the collection patches
@@ -18,7 +25,15 @@ the title screen's disc-swap block itself, and the two layouts do not mix). It i
 not the raw-PSX variant. Do not apply this package to an original PlayStation
 disc; that needs a build made with --variant raw.
 
-Verification at packaging (NextSteps.md in the repository has the current list):
+The rebuilt save-load disc-change actor uses the generic MGSM2Fix handshake
+instead of the collection's fixed-address accelerator hook. This requires the
+matching current runtime, with either Ketchup backend. It does not suppress the
+separate story-progression disc-change screen. Main-menu captions without a USA
+counterpart are unchanged. Newly built assets still need gameplay acceptance
+for opposite-disc save loading and normal story progression.
+
+Historical gameplay coverage (NextSteps.md in the repository has the current list;
+this is not a gameplay certification of each newly generated build):
 every main-disc family has been seen on screen on disc 1 except the game's own
 disc-swap prompts, which only the story's disc change can reach; the controller-
 port subtitle in the Psycho Mantis room, which needs a second controller in port
@@ -59,7 +74,7 @@ JSON companions. Leave unrelated mods and saves alone.
 SHA256SUMS.txt and build-report.json identify the packaged build and validation.
 
 OPTIONAL PATCH CONTROLS (current branch)
-[Patches] IntegralEnglishPatch and IntegralVREnglishPatch enable the installed
+[Patches] IntegralEnglish and IntegralVREnglish enable the installed
 story/VR English sets independently. EnglishText selects Integral's own language
 bit separately. Copy the VR mission PPF's .json companion too; it is part of this
 package. Missing/stale companions are reported in MGSM2Fix.log and the affected

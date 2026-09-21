@@ -13,10 +13,16 @@ void MGS1in4::Load()
     Analog::LoadInstance();
 
 #ifdef _WIN64
-    M2Hook::GetInstance().MidHook(
-        "4C 89 7C 24 58 48 89 74 24 50 4C 89 7C 24 48 4C", 0x2B,
-        MGS4_CreateWindow, "[MGS 4] MGS4::CreateWindow"
+    PSXReverb::LoadInstance();
+    MGS1in4Dither::LoadInstance();
+    const auto createWindow = M2Hook::GetInstance().Find(
+        "44 89 4C 24 ?? 45 8B CE FF 15 ?? ?? ?? ?? 49 89 04 24 48 85 C0", 8,
+        "[MGS 4] MGS4::CreateWindow"
     );
+    if (createWindow) {
+        M2Hook::GetInstance().MidHook(reinterpret_cast<void *>(createWindow),
+            MGS4_CreateWindow, "[MGS 4] MGS4::CreateWindow");
+    }
 #endif
 
     if (M2Config::bInternalEnabled)

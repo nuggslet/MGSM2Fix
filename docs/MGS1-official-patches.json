@@ -1,0 +1,642 @@
+{
+  "schema": 1,
+  "catalogue": "MGS1-official-patches.csv",
+  "catalogue_sha256": "721bd224d88f3c7b744a47409bbd167e9288b685b90294386389bf727d4398c3",
+  "descriptors": 5974,
+  "observations": 6085,
+  "unavailable": 64,
+  "selection": {
+    "spec": "win",
+    "pad_suffix": "STEAM",
+    "scope": "All descriptors, including unavailable/ignored references; payload observations are STEAM, non-swap selection only."
+  },
+  "tables": [
+    {
+      "title": "099",
+      "version": "INTEGRAL",
+      "member": "099/config/title_patchdata.psb.m",
+      "sha256": "28df8511ae4f41a2173379a00ea8a6c04e7935fa43f43e9cf18681a708883526",
+      "descriptors": 895,
+      "ram": 12,
+      "snapshot_member": "system/roms/mgs_integral_disc1-20230407.lz4a",
+      "snapshot_sha256": "592f96f3a0ad7e469fbb7bde2ae365ccd6133a82e656c3b9dd52cbdf5d956370",
+      "profile_member": "099/config/title_prof.psb.m",
+      "profile_sha256": "9cbfff16ae7aa4231f106e484ed0095ab5304096252a9ca4643d71dc9128d040",
+      "decoded_ram_sha256": "9ff7989d446350a262ece79cf8d8bf69c77e7d527f879bfd4b510ba3903523e3"
+    },
+    {
+      "title": "099",
+      "version": "VR-DISK",
+      "member": "099/config/title_patchdata.psb.m",
+      "sha256": "28df8511ae4f41a2173379a00ea8a6c04e7935fa43f43e9cf18681a708883526",
+      "descriptors": 137,
+      "ram": 10,
+      "snapshot_member": "system/roms/mgs_integral_disc3-20230407.lz4a",
+      "snapshot_sha256": "5225805faf324e8352eeeca63cb4ba9b9599aa5c68335d50d6014aeeb497e8a9",
+      "profile_member": "099/config/title_prof.psb.m",
+      "profile_sha256": "9cbfff16ae7aa4231f106e484ed0095ab5304096252a9ca4643d71dc9128d040",
+      "decoded_ram_sha256": "6897edcbc5718772f38650d05fa17422bb13ce13c49c425e8b190b0e5b4239de"
+    },
+    {
+      "title": "101",
+      "version": "",
+      "member": "101/config/title_patchdata.psb.m",
+      "sha256": "7e629ab9e47f44367879cf22117f12acd167b5a22dff680e54f7c1f0ed61ff92",
+      "descriptors": 182,
+      "ram": 23,
+      "snapshot_member": "system/roms/mgs_vrm-20230407.lz4a",
+      "snapshot_sha256": "31d1ba63b5ccf9625d13e182f0dbb00a149314d6512faaf7c090fa70675655b0",
+      "profile_member": "101/config/title_prof.psb.m",
+      "profile_sha256": "a6ee44d48dcc120c7dacaf899f5ccbca98c2868d42d2ae8d635709c797bf9ac9",
+      "decoded_ram_sha256": "f55f7e85c46deeacd05935a570d2eaa652a36b77e936b36e19a33df3f23a1f3a"
+    },
+    {
+      "title": "102",
+      "version": "",
+      "member": "102/config/title_patchdata.psb.m",
+      "sha256": "ebfb070c5c8f2847e2bc8541420d1069c06a34348d7e7ffe3be9b6964a6278fb",
+      "descriptors": 181,
+      "ram": 23,
+      "snapshot_member": "system/roms/mgs_sm-20230408.lz4a",
+      "snapshot_sha256": "dc0b3868e81d8bd5269342cdc53adc6fc7e6251083c427f747b9fa6ac25d0911",
+      "profile_member": "102/config/title_prof.psb.m",
+      "profile_sha256": "750bedf5a76c966dc4228e12461bd71d6131d753057107c5b8fa9a36faaedf4d",
+      "decoded_ram_sha256": "4e2a1f86d92549662a20eb1dade134134c3f9106dd5a0aa0a4653b79391dfbe3"
+    },
+    {
+      "title": "980",
+      "version": "",
+      "member": "980/config/title_patchdata.psb.m",
+      "sha256": "4f1378b299e42f3fdee0ab31abe8aaddfe093b25ffd10864fdd70db7c49ab07f",
+      "descriptors": 613,
+      "ram": 12,
+      "snapshot_member": "system/roms/mgs_jp_disc1-20230407.lz4a",
+      "snapshot_sha256": "b59097c9777dd654434c21eca6c83c162202093385a0a7f1c93e73e0c01ff137",
+      "profile_member": "980/config/title_prof.psb.m",
+      "profile_sha256": "da88a9a186e1ea2ea7fba01ffbd73ac0b7ccead29133df92f83297f89ab7c31d",
+      "decoded_ram_sha256": "942669b0f802ad912287ad402d469f2299ac9db0adc2cf8bda7cdb8c9f1c13b8"
+    },
+    {
+      "title": "981",
+      "version": "",
+      "member": "981/config/title_patchdata.psb.m",
+      "sha256": "b2a7edd42df8dde246f4c744649ce872c06efd7463868fc75f614450dd9e6208",
+      "descriptors": 693,
+      "ram": 13,
+      "snapshot_member": "system/roms/mgs_us_disc1-20230407.lz4a",
+      "snapshot_sha256": "748908802f5cecb4431e1c28b26103747823b81dfd90305cd2daf1a24dfce2b5",
+      "profile_member": "981/config/title_prof.psb.m",
+      "profile_sha256": "4b619008ca70a2c9f740fdac1ed54119c3d7e69672469362ab133fab17d07ed2",
+      "decoded_ram_sha256": "6178a123ccfa04df60a457c5f59593c0df7fef611e0b3c85a388b6793290f4b3"
+    },
+    {
+      "title": "982",
+      "version": "",
+      "member": "982/config/title_patchdata.psb.m",
+      "sha256": "9da9a016501b60b075572d41c606ba7289d42b7b17475537a600205758aa3595",
+      "descriptors": 688,
+      "ram": 13,
+      "snapshot_member": "system/roms/mgs_en_disc1-20230407.lz4a",
+      "snapshot_sha256": "ec491155f4096c5dd958f19515e0ffb7a621d8bcbb6b82a21b50d504abdcb04f",
+      "profile_member": "982/config/title_prof.psb.m",
+      "profile_sha256": "42a92e6d66d3545659c40e1a488a043171adcac1c72b840782b6a49a09db6061",
+      "decoded_ram_sha256": "889e6ed62aa8958c775edee2a13689383203166a06d7d540f97edb944d411878"
+    },
+    {
+      "title": "983",
+      "version": "",
+      "member": "983/config/title_patchdata.psb.m",
+      "sha256": "a359afee626a39ac77060cc07fe559f50352ee5e3672af135b5e574443c4d443",
+      "descriptors": 624,
+      "ram": 15,
+      "snapshot_member": "system/roms/mgs_de_disc1-20230407.lz4a",
+      "snapshot_sha256": "c857e97f9006c23beef0e402343deb921eb48671ada69c732b9093518a0f5709",
+      "profile_member": "983/config/title_prof.psb.m",
+      "profile_sha256": "f4a3d4376720d9858a3c712089d35df7b99031406b7b11fa87db31668cc7ec9c",
+      "decoded_ram_sha256": "8ee8f2cd481f6ff06e876503ba84feca356ad7cf2b99d660a4c40b667ca0cf8b"
+    },
+    {
+      "title": "984",
+      "version": "",
+      "member": "984/config/title_patchdata.psb.m",
+      "sha256": "40bf7246a6c8bf8d092c6f930b4453a575136f0fea94db096d46e8e17d6745a3",
+      "descriptors": 618,
+      "ram": 15,
+      "snapshot_member": "system/roms/mgs_fr_disc1-20230407.lz4a",
+      "snapshot_sha256": "48bff7e5d52fd901ca7b7b0b3aec99c0d579ca60bb5dcb392d212d4daccb330a",
+      "profile_member": "984/config/title_prof.psb.m",
+      "profile_sha256": "29327cdf9830a0e2bd75816705aa55baa554b51c19a56f0c3b7fa0f4032514a2",
+      "decoded_ram_sha256": "c8cb38741fd5db2b44428374f538361936001b2796b737f4712d7c96f68275cc"
+    },
+    {
+      "title": "985",
+      "version": "",
+      "member": "985/config/title_patchdata.psb.m",
+      "sha256": "5b1a7e2a3c9f72a5e5d709d81b491d093e5d31032362c0964dd1c6f00424dca4",
+      "descriptors": 683,
+      "ram": 15,
+      "snapshot_member": "system/roms/mgs_it_disc1-20230407.lz4a",
+      "snapshot_sha256": "13e44a24c5fe2b21afe0b51f8f9c61c2a27571174c478a566b606e777fcaff88",
+      "profile_member": "985/config/title_prof.psb.m",
+      "profile_sha256": "c643f41987c150523a2be0c75f72827f380ae9c0b25a28f7191c2a8080ba383a",
+      "decoded_ram_sha256": "0cae38ccb76ca720e164cd33225ed0df5bff827401659c05c34b57f01ebd7a23"
+    },
+    {
+      "title": "986",
+      "version": "",
+      "member": "986/config/title_patchdata.psb.m",
+      "sha256": "24b75311cb4c66c3c5fc9ec433ca1d337846914295e5f0c25b9fa1b3f751d27a",
+      "descriptors": 660,
+      "ram": 16,
+      "snapshot_member": "system/roms/mgs_es_disc1-20230407.lz4a",
+      "snapshot_sha256": "0e4d2f82af72139e7b993f3aa734515470d6f090737eb18794307e68fc92815a",
+      "profile_member": "986/config/title_prof.psb.m",
+      "profile_sha256": "06c1c7bd1ada31d1852df9ea50ac227516eebb863d452d8c5ca64f5e05601b9d",
+      "decoded_ram_sha256": "693831d38584dc86237a92697add49d2e7329746bd6c238935065ed5e5c20669"
+    }
+  ],
+  "images": [
+    {
+      "id": "mgs1-psx-de-disc1",
+      "title": "983",
+      "version": "",
+      "disc": 0,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_DE_DISC1-washed.BIN",
+      "offset": 3550554112,
+      "sectors": 288054,
+      "sha256": "84811cb15a00b1ab323e2eddbb73d95d37976493beaebfc762733a9f330f5652",
+      "observations": 324
+    },
+    {
+      "id": "mgs1-psx-de-disc2",
+      "title": "983",
+      "version": "",
+      "disc": 1,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_DE_DISC2-washed.BIN",
+      "offset": 4228059136,
+      "sectors": 299642,
+      "sha256": "892c328f7b1ccba6730a4a384e0d96cbb517f3e0ee399787b173b1fd642aee73",
+      "observations": 315
+    },
+    {
+      "id": "mgs1-psx-es-disc1",
+      "title": "986",
+      "version": "",
+      "disc": 0,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_ES_DISC1-washed.BIN",
+      "offset": 6342471680,
+      "sectors": 292615,
+      "sha256": "a6ae3a0f19a92ece36fd5bfba78a3dde9b64c1ff3fa8dc6a980dd1c46f39802f",
+      "observations": 341
+    },
+    {
+      "id": "mgs1-psx-es-disc2",
+      "title": "986",
+      "version": "",
+      "disc": 1,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_ES_DISC2-washed.BIN",
+      "offset": 7030704128,
+      "sectors": 301439,
+      "sha256": "b7436d1c668c327faea6d5cc69524026826d60b7196e47a287bb9d1f232123a0",
+      "observations": 335
+    },
+    {
+      "id": "mgs1-psx-eu-vr",
+      "title": "102",
+      "version": "",
+      "disc": 0,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_SPECIAL_MISSIONS-washed.BIN",
+      "offset": 10521802752,
+      "sectors": 209681,
+      "sha256": "d1180bfa5b80ef888a4e722af3b2560896e5cd7df81b6a6dfae272032d2014c0",
+      "observations": 181
+    },
+    {
+      "id": "mgs1-psx-fr-disc1",
+      "title": "984",
+      "version": "",
+      "disc": 0,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_FR_DISK1-washed.BIN",
+      "offset": 7740061696,
+      "sectors": 286709,
+      "sha256": "55b61bc804237a7f52752f3ce4ab929c9e34fb976734e61bdaea1a7b1f030f2d",
+      "observations": 319
+    },
+    {
+      "id": "mgs1-psx-fr-disc2",
+      "title": "984",
+      "version": "",
+      "disc": 1,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_FR_DISK2-washed.BIN",
+      "offset": 8414402560,
+      "sectors": 298135,
+      "sha256": "ada0eda029fa48ed1ae5860e1e9012577173e8d88eb2e85c13dfb19ff12c7fe0",
+      "observations": 314
+    },
+    {
+      "id": "mgs1-psx-integral-disc1",
+      "title": "099",
+      "version": "INTEGRAL",
+      "disc": 0,
+      "archive": "windata\\dlc\\dlc_japan.bin",
+      "member": "system/roms/INTEGRAL_DISC1-washed.bin",
+      "offset": 0,
+      "sectors": 305981,
+      "sha256": "df9a0a66d54dd52434e4880a7ea376642f2ec43afd7049ba100514fb9dc94bea",
+      "observations": 461
+    },
+    {
+      "id": "mgs1-psx-integral-disc2",
+      "title": "099",
+      "version": "INTEGRAL",
+      "disc": 1,
+      "archive": "windata\\dlc\\dlc_japan.bin",
+      "member": "system/roms/INTEGRAL_DISC2-washed.bin",
+      "offset": 719669248,
+      "sectors": 317087,
+      "sha256": "81165d05a12222908d22db47d084a3244ecff5578f2e5884ff26340d5ac23a63",
+      "observations": 446
+    },
+    {
+      "id": "mgs1-psx-integral-vr",
+      "title": "099",
+      "version": "VR-DISK",
+      "disc": 0,
+      "archive": "windata\\dlc\\dlc_japan.bin",
+      "member": "system/roms/INTEGRAL_DISC3-washed.bin",
+      "offset": 1465458688,
+      "sectors": 204919,
+      "sha256": "fb4a7eb24f5f00fc929ae6a5d6787bf69e4f339240ddfbd89265f5982198c2e9",
+      "observations": 137
+    },
+    {
+      "id": "mgs1-psx-it-disc1",
+      "title": "985",
+      "version": "",
+      "disc": 0,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_IT_DISC1-washed.BIN",
+      "offset": 9116745728,
+      "sectors": 294054,
+      "sha256": "14adc952b3e3022cc082623a34ad2d1bd486906744cf54d877f300e6b174ca63",
+      "observations": 352
+    },
+    {
+      "id": "mgs1-psx-it-disc2",
+      "title": "985",
+      "version": "",
+      "disc": 1,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_IT_DISC2-washed.BIN",
+      "offset": 9808361472,
+      "sectors": 303012,
+      "sha256": "5455f2c5fb9200e83673802ef2b8a5749353687e457efccd93e6a46595f090e5",
+      "observations": 346
+    },
+    {
+      "id": "mgs1-psx-jp-disc1",
+      "title": "980",
+      "version": "",
+      "disc": 0,
+      "archive": "windata\\dlc\\dlc_japan.bin",
+      "member": "system/roms/mgs-disc1-ripped-washed.bin",
+      "offset": 1947428864,
+      "sectors": 301873,
+      "sha256": "ed55f9068643962c2b7f57fe66c49853c876ebf7df9383fb9ed1681c89059111",
+      "observations": 316
+    },
+    {
+      "id": "mgs1-psx-jp-disc2",
+      "title": "980",
+      "version": "",
+      "disc": 1,
+      "archive": "windata\\dlc\\dlc_japan.bin",
+      "member": "system/roms/mgs-disc2-ripped-washed.bin",
+      "offset": 2657435648,
+      "sectors": 312724,
+      "sha256": "e554e5c8b50746f1278854d1f10ca9498594d16e44a54ae8221bd1386b402f8c",
+      "observations": 309
+    },
+    {
+      "id": "mgs1-psx-uk-disc1",
+      "title": "982",
+      "version": "",
+      "disc": 0,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_EN_DISC1-washed.BIN",
+      "offset": 4933191680,
+      "sectors": 293613,
+      "sha256": "de2733fa0867d2a3c51745cbe4b94ba4409f947b2d427fa0b4fa05331f593d09",
+      "observations": 350
+    },
+    {
+      "id": "mgs1-psx-uk-disc2",
+      "title": "982",
+      "version": "",
+      "disc": 1,
+      "archive": "windata\\alldata.bin",
+      "member": "system/roms/MGS_EN_DISC2-washed.BIN",
+      "offset": 5623771136,
+      "sectors": 305410,
+      "sha256": "322ec99d0823bbcd1e7e93660d78e10400605f32794f950ef173564863dfb9d2",
+      "observations": 351
+    },
+    {
+      "id": "mgs1-psx-us-disc1",
+      "title": "981",
+      "version": "",
+      "disc": 0,
+      "archive": "windata\\dlc\\dlc_usa.bin",
+      "member": "system/roms/MGS_US_DISC1-washed.BIN",
+      "offset": 492488704,
+      "sectors": 300006,
+      "sha256": "c2d2a47eb00a3650d2133d6956e2e47c6a64a03bb9c2f0f25432f6bcdd60987f",
+      "observations": 355
+    },
+    {
+      "id": "mgs1-psx-us-disc2",
+      "title": "981",
+      "version": "",
+      "disc": 1,
+      "archive": "windata\\dlc\\dlc_usa.bin",
+      "member": "system/roms/MGS_US_DISC2-washed.BIN",
+      "offset": 1198104576,
+      "sectors": 311187,
+      "sha256": "4864b1d66c9c02c68031d71227fa475394ac33a4ccb8e9837a6fccfa915970eb",
+      "observations": 351
+    },
+    {
+      "id": "mgs1-psx-us-vr",
+      "title": "101",
+      "version": "",
+      "disc": 0,
+      "archive": "windata\\dlc\\dlc_usa.bin",
+      "member": "system/roms/mgs-vr-missions-ripped-washed.bin",
+      "offset": 0,
+      "sectors": 209391,
+      "sha256": "228ba119996d06abd442387e187598956709e61c5e898e8474c27381b7d79074",
+      "observations": 182
+    }
+  ],
+  "buckets": {
+    "achievements.photo": {
+      "purpose": "Guest camera calls shared PHOTO_EXORCISE achievement helper (index 17).",
+      "evidence": [
+        "E1",
+        "E5"
+      ],
+      "confidence": "confirmed"
+    },
+    "achievements.vr-complete": {
+      "purpose": "Guest VR selection code calls shared VR_COMPLETE achievement helper (index 16).",
+      "evidence": [
+        "E1",
+        "E5"
+      ],
+      "confidence": "confirmed"
+    },
+    "achievements.vr-start": {
+      "purpose": "Guest VR mission code calls shared VR_START achievement helper (index 11).",
+      "evidence": [
+        "E1",
+        "E5"
+      ],
+      "confidence": "confirmed"
+    },
+    "content.ghost-photos": {
+      "purpose": "Replacement ghost photographs in BRF.DAT; one photo is a multi-record operation.",
+      "evidence": [
+        "E3",
+        "E4"
+      ],
+      "confidence": "family"
+    },
+    "content.guard-clothing": {
+      "purpose": "Guard/clothing texture replacement family, including unchanged header fragments.",
+      "evidence": [
+        "E4"
+      ],
+      "confidence": "family"
+    },
+    "content.medical-palettes": {
+      "purpose": "Medical-symbol palette replacement applied to multiple textures; some targets are unrelated or visually unchanged.",
+      "evidence": [
+        "E4"
+      ],
+      "confidence": "family"
+    },
+    "controls.codec-dialogue": {
+      "purpose": "Codec dialogue/controller-instruction adaptations; primary family, not necessarily every change in a blob.",
+      "evidence": [
+        "E3",
+        "E7"
+      ],
+      "confidence": "family"
+    },
+    "controls.codec-ui": {
+      "purpose": "Codec SELECT/Menu/View button prompts, including unchanged STEAM variants.",
+      "evidence": [
+        "E3"
+      ],
+      "confidence": "family"
+    },
+    "controls.cutscene-dialogue": {
+      "purpose": "Embedded VOX subtitle/controller-instruction adaptations, not evidence of audio replacement.",
+      "evidence": [
+        "E3"
+      ],
+      "confidence": "family"
+    },
+    "controls.font-glyphs": {
+      "purpose": "Menu/View controller glyph bitmap payloads; file roles confirmed, exact artwork not independently decoded.",
+      "evidence": [
+        "E3",
+        "E7"
+      ],
+      "confidence": "family"
+    },
+    "controls.item-descriptions": {
+      "purpose": "Item-description button-glyph adaptations.",
+      "evidence": [
+        "E2",
+        "E3"
+      ],
+      "confidence": "family"
+    },
+    "controls.key-config-code": {
+      "purpose": "Guest option code requests host controller settings through mailbox command 1.",
+      "evidence": [
+        "E1",
+        "E5"
+      ],
+      "confidence": "confirmed"
+    },
+    "controls.key-config-script": {
+      "purpose": "Guest KEY CONFIG script redirected to the collection configuration flow.",
+      "evidence": [
+        "E8"
+      ],
+      "confidence": "confirmed"
+    },
+    "controls.start-prompt": {
+      "purpose": "PRESS START artwork adapted to platform/controller buttons.",
+      "evidence": [
+        "E4"
+      ],
+      "confidence": "family"
+    },
+    "controls.torture-prompt": {
+      "purpose": "Torture-screen Circle/Select instructions adapted to controller buttons.",
+      "evidence": [
+        "E4"
+      ],
+      "confidence": "family"
+    },
+    "cutscenes.effect-lifetimes": {
+      "purpose": "DEMO stream blast-line/smoke-line emission lifetimes; not camera or playback timing.",
+      "evidence": [
+        "E6"
+      ],
+      "confidence": "confirmed"
+    },
+    "dialogue.codec-unavailable": {
+      "purpose": "Unavailable external codec-dialogue payload reference; actual byte changes cannot be determined.",
+      "evidence": [
+        "E1",
+        "E7"
+      ],
+      "confidence": "unavailable"
+    },
+    "dialogue.voice-unavailable": {
+      "purpose": "Unavailable numbered payload reference targeting VOX.DAT; actual audio/subtitle changes cannot be determined.",
+      "evidence": [
+        "E1"
+      ],
+      "confidence": "unavailable"
+    },
+    "discs.prompts": {
+      "purpose": "Disc-change prompt wording and suppression of physical-tray instructions; some declared targets are anomalous.",
+      "evidence": [
+        "E3",
+        "E7",
+        "E8"
+      ],
+      "confidence": "family"
+    },
+    "display.brightness-help": {
+      "purpose": "SCREEN/brightness help artwork removes return-button instructions and rearranges retained lines.",
+      "evidence": [
+        "E4"
+      ],
+      "confidence": "family"
+    },
+    "display.font-width": {
+      "purpose": "e/p bitmap-font descriptor widths intended to change 8 to 7 pixels; includes six wrong-disc targets.",
+      "evidence": [
+        "E7"
+      ],
+      "confidence": "family"
+    },
+    "display.texture-edge": {
+      "purpose": "2559.p: change a vertical 64-pixel column to grey palette index 9; motivation unproved.",
+      "evidence": [
+        "E4"
+      ],
+      "confidence": "effect-only"
+    },
+    "integration.bridge": {
+      "purpose": "Shared host/guest mailbox, input/configuration bridge and achievement helper code.",
+      "evidence": [
+        "E1",
+        "E5"
+      ],
+      "confidence": "confirmed"
+    },
+    "storage.labels": {
+      "purpose": "Memory-card/storage wording, slot labels and removed obsolete memory-card/exit prompts; includes split fragments.",
+      "evidence": [
+        "E2",
+        "E3"
+      ],
+      "confidence": "family"
+    },
+    "text.french-line-wrap": {
+      "purpose": "Redistribute the same encoded French opening narration across two GCL strings without changing nonspacing text.",
+      "evidence": [
+        "E8"
+      ],
+      "confidence": "confirmed"
+    },
+    "ui.result-bypass": {
+      "purpose": "Rank GCL procedure 0x3E0A redirected to existing fade/exit procedure 0x943E, bypassing the original result/ranking flow.",
+      "evidence": [
+        "E8"
+      ],
+      "confidence": "confirmed"
+    }
+  },
+  "bucket_counts": {
+    "achievements.photo": 17,
+    "achievements.vr-complete": 3,
+    "achievements.vr-start": 69,
+    "content.ghost-photos": 190,
+    "content.guard-clothing": 686,
+    "content.medical-palettes": 348,
+    "controls.codec-dialogue": 2615,
+    "controls.codec-ui": 16,
+    "controls.cutscene-dialogue": 85,
+    "controls.font-glyphs": 64,
+    "controls.item-descriptions": 11,
+    "controls.key-config-code": 19,
+    "controls.key-config-script": 3,
+    "controls.start-prompt": 20,
+    "controls.torture-prompt": 26,
+    "cutscenes.effect-lifetimes": 85,
+    "dialogue.codec-unavailable": 12,
+    "dialogue.voice-unavailable": 52,
+    "discs.prompts": 90,
+    "display.brightness-help": 54,
+    "display.font-width": 14,
+    "display.texture-edge": 64,
+    "integration.bridge": 11,
+    "storage.labels": 1416,
+    "text.french-line-wrap": 2,
+    "ui.result-bypass": 2
+  },
+  "anomaly_counts": {
+    "controller-glyph-nonfont-owner": 6,
+    "disc-prompt-non-GCL-owner": 8,
+    "raw-record-enters-sector-trailer": 41,
+    "wrong-disc-codec-text-target": 1,
+    "wrong-disc-font-target": 6
+  },
+  "script_evidence": [
+    {
+      "member": "system/script/emulator.nut.m",
+      "sha256": "d18efc721d946aebdd9a07839f6df654d97ceb39194ae40f7586ee156d527b6d"
+    },
+    {
+      "member": "system/script/utils.nut.m",
+      "sha256": "bde14326cee3ddb4cd5d2919537fb55539d072cc63ff8a4c07000ebc4a3217b0"
+    },
+    {
+      "member": "system/script/const.nut.m",
+      "sha256": "6123ce2fed0019a29e90da2ded3c04f53f0d042e1f99a9928ba6d153cf44cd2d"
+    },
+    {
+      "member": "system/script/play_standalone_mgs.nut.m",
+      "sha256": "b92ea3045670d784ff3dee7e1ac1e27434f02bc51468889b5f05265689702669"
+    },
+    {
+      "member": "system/script/systemdata_setting_pad.nut.m",
+      "sha256": "550fcef0e173bbd2fe715c45740baf4cedc11937e0e6e6c623ee77800b91fb81"
+    }
+  ]
+}

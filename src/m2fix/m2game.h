@@ -26,6 +26,18 @@ public:
 	// Patches the fix writes to the disc image itself, alongside the mods
 	// folder's PPFs. Keyed by title, version and disk; see Ketchup_DiskPatch.
 	virtual std::vector<Ketchup_DiskPatch> *SQKetchupPatches() { return nullptr; }
+	virtual Ketchup_PatchPlan SQKetchupPlan(const std::filesystem::path &root,
+		const Ketchup_TitleInfo &title, const Ketchup_VersionInfo &version, const Ketchup_DiskInfo &disk)
+	{
+		Ketchup_PatchPlan plan;
+		for (const auto &entry : std::filesystem::directory_iterator(root)) {
+			if (entry.is_regular_file()) plan.patches.push_back({ entry.path(), {} });
+		}
+		std::sort(plan.patches.begin(), plan.patches.end(), [](const auto &first, const auto &second) {
+			return first.path < second.path;
+		});
+		return plan;
+	}
 	// Disc-image regions whose incoming collection patches should be reported.
 	virtual void SQPatchWatchHook() {}
 
@@ -35,10 +47,16 @@ public:
 	virtual void SQOnInitSystemLast() {}
 	// A Squirrel-side setRamValue is about to run. Return true to have the
 	// caller's Squirrel call stack logged (the game decides which writes matter).
-	// The game may change `value`; the write then carries the new value.
-	virtual bool SQOnRamWrite(unsigned width, unsigned offset, unsigned &value) { return false; }
+	// The game may redirect `offset` or change `value` before the native write.
+	virtual bool SQOnRamWrite(unsigned width, unsigned &offset, unsigned &value) { return false; }
 	// Likewise for a Squirrel-side getRamValue.
 	virtual bool SQOnRamRead(unsigned width, unsigned offset) { return false; }
+	// A selected official CD patch is about to register. True filters the write.
+	virtual bool SQFilterCdRomPatch(const std::filesystem::path &image, uint64_t offset,
+		std::span<const unsigned char> bytes, std::string_view file) { return false; }
+	virtual bool SQFilterRamPatch(const std::filesystem::path &image, uint32_t offset, size_t size) { return false; }
+	// A selected official high-resolution texture is about to register.
+	virtual bool SQFilterTexturePatch(unsigned id) { return false; }
 
 	virtual std::any EPIModuleHook() { return {}; }
 
@@ -46,9 +64,4 @@ public:
 	virtual bool EPIOnMachineCommand(std::any machine, int cmd, unsigned int **args) { return true; }
 	virtual bool EPIOnCommandCPU(std::any cpu, int cmd, unsigned int **args) { return true; }
 
-	virtual void GWRenderGeometry(int & gw_width, int & gw_height, int & fb_width, int & fb_height, int & img_width, int & img_height) {}
-	virtual bool GWBlank() { return false; }
 };
-
-#include "mgs1.h"
-#include "mgs1in4.h"

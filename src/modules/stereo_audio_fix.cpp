@@ -17,7 +17,7 @@ namespace
     {
         // Contra and Castlevania anniversary allocate 12 matrix coeffs; stereo -> 7.1 needs 16.
         auto hr = masterHook.stdcall<HRESULT>(engine, voice, UINT32(2), rate, flags, device, effects);
-        spdlog::info("[Audio] Force Stereo Audio: requested {} channels, using 2 (HRESULT {:08X}).", channels, static_cast<UINT32>(hr));
+        spdlog::info("[Audio] Force Stereo Audio: game requested {} channels; using 2 (HRESULT 0x{:08X}).", channels, static_cast<UINT32>(hr));
         return hr;
     }
 
@@ -32,7 +32,7 @@ namespace
             auto table = *static_cast<void ***>(*object);
             auto hook = safetyhook::InlineHook::create(table[10], CreateMasteringVoice);
             if (hook) masterHook = std::move(*hook);
-            else spdlog::warn("[Audio] Could not hook CreateMasteringVoice for Force Stereo Audio.");
+            else spdlog::error("[Audio] Force Stereo Audio unavailable: could not hook CreateMasteringVoice.");
         }
         return hr;
     }
@@ -48,11 +48,11 @@ void StereoAudioFix::Setup()
     auto module = LoadLibraryW(L"ole32.dll");
     auto address = module ? GetProcAddress(module, "CoCreateInstance") : nullptr;
     if (!address) {
-        spdlog::warn("[Audio] CoCreateInstance was not found for Force Stereo Audio.");
+        spdlog::error("[Audio] Force Stereo Audio unavailable: CoCreateInstance was not found.");
         return;
     }
     auto hook = safetyhook::InlineHook::create(address, CoCreate);
     if (hook) createHook = std::move(*hook);
-    else spdlog::warn("[Audio] Could not hook CoCreateInstance for Force Stereo Audio.");
+    else spdlog::error("[Audio] Force Stereo Audio unavailable: could not hook CoCreateInstance.");
 #endif
 }

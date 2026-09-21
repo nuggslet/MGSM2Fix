@@ -18,11 +18,6 @@ public:
 		this->Invoke<void>("constructor");
 	}
 
-	static auto & GetInstance() {
-		static SQResource instance;
-		return instance;
-	}
-
 	void Load(std::string path) {
 		this->Invoke<void>(__func__, path);
 	}

@@ -3,6 +3,8 @@
 #include "stdafx.h"
 
 #include "m2fixbase.h"
+#include "mgs1_official_settings.h"
+#include "mgs1_official_textures.h"
 
 enum class M2System;
 
@@ -26,7 +28,6 @@ public:
         bPatchesRestoreMedicine = true;
         bPatchesThinTexturedQuads = true;
         eBrightnessText = M2BrightnessText::Fixed;
-        bPatchesPreserveConfiguration = true;
     }
 
     static auto & GetInstance()
@@ -50,6 +51,7 @@ public:
     static inline std::optional<bool> bSmoothing;
     static inline std::optional<bool> bScanline;
     static inline std::optional<bool> bDotMatrix;
+    static inline float fDitheringScale = 1.0f;
     static inline bool bBreak;
     static inline bool bConsole;
     static inline bool bError;
@@ -57,6 +59,19 @@ public:
     static inline int iNativeLevel;
     static inline int iEmulatorLevel;
     static inline int iRendererLevel;
+    static inline bool bHUDCapture = false;
+    static inline bool bRenderCapture = false;
+    static inline int iRenderFPS = 30;
+    static inline bool bFreecam = false;
+    static inline float fFreecamSpeed = 10000.0f;
+    static inline float fFreecamMouseSensitivity = 0.2f;
+    static inline bool bGamePAL60 = false;
+    static inline bool bGameFirstPerson = false;
+    static inline MGS1Official::Settings mOfficialPatches;
+    static inline MGS1OfficialTextures::Settings mOfficialTextures;
+    static inline bool bKetchupEnabled = false;
+    static inline bool bKetchupAssets = false;
+    static inline std::string sKetchupInventoryDirectory;
     static inline bool bExternalEnabled;
     static inline int iExternalWidth;
     static inline int iExternalHeight;
@@ -66,6 +81,7 @@ public:
     static inline bool bInternalBorderless;
     static inline int iInternalHeight;
     static inline bool bInternalWidescreen;
+    static inline bool bInternalWidescreenHUD = false;
     static std::map<M2System, bool> mColorCorrection;
     static inline std::optional<bool> bAnalog;
     static inline std::optional<bool> bSwapSticks;
@@ -76,16 +92,16 @@ public:
     static inline bool bGameStageSelect;
     static inline std::string sGameStageSelect;   // the menu stage to open: "select", or select1..4 / selectd
     static inline bool bGameEnglishText;
-    static inline bool bGameUnlockBriefing;
-    static inline bool bGameUnlockVRMissions = false;
-    static inline bool bGameUnlockVRExtras = false;
-    static inline bool bGameUnlockVRMovies = false;
-    static inline bool bGameUnlockTitleBonuses = false;
+    static inline bool bCheatsUnlockBriefing;
+    static inline bool bCheatsUnlockVRMissions = false;
+    static inline bool bCheatsUnlockVRExtras = false;
+    static inline bool bCheatsUnlockVRMovies = false;
+    static inline bool bCheatsUnlockTitleBonuses = false;
     static inline bool bPatchesIntegralEnglish = true;
     static inline bool bPatchesIntegralVREnglish = true;
     static inline bool bPatchesGrenadeDelay = true;
-    static inline std::vector<int> vGameGiveItems;
-    static inline std::vector<int> vGameGiveWeapons;
+    static inline std::vector<int> vCheatsGiveItems;
+    static inline std::vector<int> vCheatsGiveWeapons;
     static inline bool bPatchesDisableRAM;
     static inline bool bPatchesDisableCDROM;
     static inline bool bPatchesDisableFont;
@@ -99,7 +115,6 @@ public:
     // Collection, so a read before the singleton is first constructed would
     // otherwise see the wrong default.
     static inline M2BrightnessText eBrightnessText = M2BrightnessText::Fixed;
-    static inline bool bPatchesPreserveConfiguration;
     static inline bool bShouldCheckForUpdates;
     static inline bool bConsoleUpdateNotifications;
     static inline bool bDisableWindowsFullscreenOptimization;

@@ -1,0 +1,15 @@
+/I..\src
+/I..\src\m2fix
+/I..\src\bindings
+/I..\src\games
+/I..\src\games\mgs1
+/I..\src\games\mgs1\generated
+/I..\src\machines
+/I..\src\modules
+/I..\src\ketchup\core
+/I..\src\ketchup\psx
+/I..\src\ketchup\backends
+/I..\src\ketchup\generated
+/I..\src\extern\json\include
+/I..\src\extern\squirrel\include
+/I..\src\extern\inipp\inipp

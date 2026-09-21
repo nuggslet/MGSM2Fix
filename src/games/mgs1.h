@@ -4,9 +4,18 @@
 #include "m2hook.h"
 #include "m2utils.h"
 #include "m2config.h"
+#include "mgs1_disc_change.h"
+#include "mgs1_pal60.h"
+#include "ketchup_native.h"
 
 #include "psx.h"
 #include "analog.h"
+#ifdef _WIN64
+#include "mgs1_dither.h"
+#include "psx_reverb.h"
+#include "mgs1_hud.h"
+#endif
+#include "dx11.h"
 
 #include "sqemutask.h"
 #include "sqtitleprof.h"
@@ -35,8 +44,22 @@ public:
         InstallVideoDecoder();
 #endif
         M2Utils::DisableWindowsFullscreenOptimization();
+        KetchupNative::Load();
+
+#ifndef _WIN64
+        static DX11 dx11;
+        DX11::LoadInstance(&dx11);
+#endif
 
         Analog::LoadInstance();
+
+    #ifdef _WIN64
+        PSXReverb::LoadInstance();
+        MGS1Dither::LoadInstance();
+        MGS1HUD::LoadInstance();
+        DX11::LoadInstance();
+    #endif
+        MGS1PAL60::Load();
 
         SQHook<Squirk::Standard>::SetReturnHook("set_playside_mgs", SQReturn_set_playside_mgs);
 
@@ -141,12 +164,6 @@ public:
         SQHook<Squirk::Standard>::SetPatchWatch(99, "VR-DISK", 0,
             0x000CFA6E0ull, 0x000D5D320ull, "Integral VR-DISK vrsave stage");
 
-        if (M2Config::bPatchesDisableFont) {
-            for (auto & MGS1_TextureWhitelist_Font : MGS1_TextureWhitelist_Fonts) {
-                SQHook<Squirk::Standard>::SetTextureWhitelist(MGS1_TextureWhitelist_Font);
-            }
-        }
-
         for (Ketchup_TitleInfo & title : MGS1_Ketchup) {
             for (Ketchup_VersionInfo & version : title.versions) {
                 for (Ketchup_DiskInfo & disk : version.disks) {
@@ -182,19 +199,8 @@ public:
         return &MGS1_KetchupPatches;
     }
 
-#ifndef _WIN64
-    virtual void GWRenderGeometry(int & gw_width, int & gw_height, int & fb_width, int & fb_height, int & img_width, int & img_height) override
-    {
-        gw_width   = 1024;
-        gw_height  = 1024;
-        fb_width   = 320;
-        fb_height  = 256;
-        img_width  = 320;
-        img_height = PSX::VideoMode ? 256 : 224;
-    }
-
-    virtual bool GWBlank() override;
-#endif
+    virtual Ketchup_PatchPlan SQKetchupPlan(const std::filesystem::path &root,
+        const Ketchup_TitleInfo &title, const Ketchup_VersionInfo &version, const Ketchup_DiskInfo &disk) override;
 
     static SQInteger MGS1_EmuTask_getHeight(HSQUIRRELVM<Squirk::Standard> v)
     {
@@ -227,10 +233,15 @@ public:
 
     virtual void SQOnMemoryDefine() override;
     virtual void SQOnUpdateGadgets() override;
-    virtual bool SQOnRamWrite(unsigned width, unsigned offset, unsigned &value) override;
+    virtual bool SQOnRamWrite(unsigned width, unsigned &offset, unsigned &value) override;
     virtual bool SQOnRamRead(unsigned width, unsigned offset) override;
+    virtual bool SQFilterRamPatch(const std::filesystem::path &image, uint32_t offset, size_t size) override;
+    virtual bool SQFilterTexturePatch(unsigned id) override;
+    virtual bool SQFilterCdRomPatch(const std::filesystem::path &image, uint64_t offset,
+        std::span<const unsigned char> bytes, std::string_view file) override;
     virtual void EPIOnLoadImage(void *image, unsigned int size) override;
     virtual bool EPIOnMachineCommand(std::any machine, int cmd, unsigned int **args) override;
+    virtual bool EPIOnCommandCPU(std::any cpu, int cmd, unsigned int **args) override;
 
     static int MGS1_main(M2_EmuR3000 *cpu, int cycle, unsigned int address);
     static int MGS1_s03a_disable_mosaic(M2_EmuR3000 *cpu, int cycle, unsigned int address);
@@ -245,6 +256,7 @@ private:
 #ifdef _WIN64
     static void InstallVideoDecoder();
 #endif
+    MGS1DiscChange::Bridge MGS1_DiscChange;
     uintptr_t MGS1_GlobalsPTR = 0;
     uintptr_t MGS1_LoaderPTR = 0;
     uintptr_t MGS1_LanguagePTR = 0;
@@ -263,17 +275,6 @@ private:
     // writes and reads, and every write that actually changes the word.
     unsigned MGS1_LanguageWriteLogs = 0;
     unsigned MGS1_LanguageReadLogs = 0;
-    // GM_Configuration (libgcl's linkvarbuf[2]): linkvarbuf sits 0x10 above the
-    // "scene_name" define (variable.c's stage_name[16]), so the word is at
-    // scene_name + 0x14 in every MGS1 executable. The collection's
-    // _update_option_button_setting reads it (getRamValue) and writes the whole
-    // word back (setRamValue) once per frame; [Patches] PreserveConfiguration
-    // remembers what it read and, at the write, re-applies only the bits it
-    // changed on top of the word as the game has it by then.
-    uintptr_t MGS1_ConfigPTR = 0;
-    unsigned MGS1_ConfigSeen = 0;
-    bool MGS1_ConfigSeenValid = false;
-    unsigned MGS1_ConfigPreserved = 0;
     // libgcl's var_buf (variable.c) - the GCL `$f:`/`$w:` variable memory. Not a
     // memory define; a static whose address is read off GCL_GetVar's constants
     // in each executable. The briefing menu's sixteen items are gated by the
@@ -286,10 +287,6 @@ private:
     constexpr static unsigned MGS1_BriefingFlagsOffset = 0x4C;
     constexpr static unsigned char MGS1_BriefingFlagsMask[3] = { 0xFE, 0xFF, 0x01 };
     static inline HSQOBJECT<Squirk::Standard> SQ_EmuTask_getHeight = {};
-
-#ifndef _WIN64
-    int MGS1_Blank = 0;
-#endif
 
     const std::vector<std::string> MGS1_FileBlacklist_Underpants = {
         "0046a5", "0046a6",
@@ -407,14 +404,6 @@ private:
         0, 152, 0, 72, 152, 72, 152, 152, 152
     };
 
-    const std::vector<unsigned int> MGS1_TextureWhitelist_Fonts = {
-        0x0026f0, 0x00c1bd, 0x00e786,
-        0x003528, 0x00352e, 0x00515b, 0x00c76a,
-        0x00061d, 0x00c148,
-        0x00cc46, 0x00cc47, 0x00fbf1, 0x00fbf7,
-        0x00ac92
-    };
-
     const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_ModuleTable_VR_EU = {
         {0x80099C18, MGS1_main},
         {0x80047D6C, MGS1_font},
@@ -453,6 +442,7 @@ private:
 
     const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_ModuleTable_Integral = {
         {0x80098F14, MGS1_main},
+        {0x800CE34C, MGS1DiscChange::RetailLogo},
         {0x80044BC0, MGS1_font},
         {0x8004659C, MGS1_font},
         {0x80046644, MGS1_font},
@@ -465,6 +455,7 @@ private:
 
     const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_ModuleTable_ES = {
         {0x8009A4DC, MGS1_main},
+        {0x800D03B4, MGS1DiscChange::RetailLogo},
         {0x800D322C, MGS1_s03a_disable_mosaic},
         {0x800D9D80, MGS1_s03d_disable_mosaic},
         {0x80045D18, MGS1_font},
@@ -479,6 +470,7 @@ private:
 
     const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_ModuleTable_DE = {
         {0x8009A870, MGS1_main},
+        {0x800D06E8, MGS1DiscChange::RetailLogo},
         {0x800D3618, MGS1_s03a_disable_mosaic},
         {0x800DA16C, MGS1_s03d_disable_mosaic},
         {0x80045CAC, MGS1_font},
@@ -493,6 +485,7 @@ private:
 
     const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_ModuleTable_IT = {
         {0x8009A404, MGS1_main},
+        {0x800D02E4, MGS1DiscChange::RetailLogo},
         {0x800D31A8, MGS1_s03a_disable_mosaic},
         {0x800D9CFC, MGS1_s03d_disable_mosaic},
         {0x80045C48, MGS1_font},
@@ -507,6 +500,7 @@ private:
 
     const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_ModuleTable_FR = {
         {0x8009A91C, MGS1_main},
+        {0x800D080C, MGS1DiscChange::RetailLogo},
         {0x800D36D0, MGS1_s03a_disable_mosaic},
         {0x800DA224, MGS1_s03d_disable_mosaic},
         {0x80045D58, MGS1_font},
@@ -521,6 +515,7 @@ private:
 
     const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_ModuleTable_UK = {
         {0x8009A3A4, MGS1_main},
+        {0x800D0210, MGS1DiscChange::RetailLogo},
         {0x800D3118, MGS1_s03a_disable_mosaic},
         {0x800D9C6C, MGS1_s03d_disable_mosaic},
         {0x80045ABC, MGS1_font},
@@ -535,6 +530,7 @@ private:
 
     const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_ModuleTable_US = {
         {0x8009BA50, MGS1_main},
+        {0x800D1910, MGS1DiscChange::RetailLogo},
         {0x800D4AC8, MGS1_s03a_disable_mosaic},
         {0x800DB61C, MGS1_s03d_disable_mosaic},
         {0x800471D0, MGS1_font},
@@ -549,6 +545,7 @@ private:
 
     const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_ModuleTable_JP = {
         {0x80099CC4, MGS1_main},
+        {0x800C83F0, MGS1DiscChange::RetailLogo},
         {0x80045978, MGS1_font},
         {0x80047304, MGS1_font},
         {0x800473A0, MGS1_font},
@@ -638,63 +635,63 @@ private:
     std::vector<Ketchup_TitleInfo> MGS1_Ketchup = {
         {99, "INTEGRAL", {
             {"INTEGRAL", {
-                {0, 0x131D2238, Ketchup<>::PSX_DiskRange(0x9C000)},
-                {1, 0x0EB38078, Ketchup<>::PSX_DiskRange(0x9C000)},
+                {0, 0x131D2238, SQKetchup<>::PSX_DiskRange(0x9C000)},
+                {1, 0x0EB38078, SQKetchup<>::PSX_DiskRange(0x9C000)},
             }},
             {"VR-DISK", {
-                {0, 0x000865F8, Ketchup<>::PSX_DiskRange(0x99800)},
+                {0, 0x000865F8, SQKetchup<>::PSX_DiskRange(0x99800)},
             }},
         }},
         {101, "VR-DISK_US", {
             {"USA", {
-                {0, 0x0000E5C8, Ketchup<>::PSX_DiskRange(0x9C800)},
+                {0, 0x0000E5C8, SQKetchup<>::PSX_DiskRange(0x9C800)},
             }},
         }},
         {102, "VR-DISK_EU", {
             {"EUROPE", {
-                {0, 0x0018CCA8, Ketchup<>::PSX_DiskRange(0x9D000)},
+                {0, 0x0018CCA8, SQKetchup<>::PSX_DiskRange(0x9D000)},
             }},
         }},
         {980, "MGS1_JP", {
             {"JAPAN", {
-                {0, 0x127F1478, Ketchup<>::PSX_DiskRange(0x9C800)},
-                {1, 0x0E0B4AA8, Ketchup<>::PSX_DiskRange(0x9C800)},
+                {0, 0x127F1478, SQKetchup<>::PSX_DiskRange(0x9C800)},
+                {1, 0x0E0B4AA8, SQKetchup<>::PSX_DiskRange(0x9C800)},
             }},
         }},
         {981, "MGS1_US", {
             {"USA", {
-                {0, 0x0000E5C8, Ketchup<>::PSX_DiskRange(0x9E800)},
-                {1, 0x0000E5C8, Ketchup<>::PSX_DiskRange(0x9E800)},
+                {0, 0x0000E5C8, SQKetchup<>::PSX_DiskRange(0x9E800)},
+                {1, 0x0000E5C8, SQKetchup<>::PSX_DiskRange(0x9E800)},
             }},
         }},
         {982, "MGS1_UK", {
             {"UK", {
-                {0, 0x119BF0C8, Ketchup<>::PSX_DiskRange(0x9D000)},
-                {1, 0x0D442538, Ketchup<>::PSX_DiskRange(0x9D000)},
+                {0, 0x119BF0C8, SQKetchup<>::PSX_DiskRange(0x9D000)},
+                {1, 0x0D442538, SQKetchup<>::PSX_DiskRange(0x9D000)},
             }},
         }},
         {983, "MGS1_DE", {
             {"GERMANY", {
-                {0, 0x119BE798, Ketchup<>::PSX_DiskRange(0x9D000)},
-                {1, 0x0D442538, Ketchup<>::PSX_DiskRange(0x9D000)},
+                {0, 0x119BE798, SQKetchup<>::PSX_DiskRange(0x9D000)},
+                {1, 0x0D442538, SQKetchup<>::PSX_DiskRange(0x9D000)},
             }},
         }},
         {984, "MGS1_FR", {
             {"FRANCE", {
-                {0, 0x119BF9F8, Ketchup<>::PSX_DiskRange(0x9D000)},
-                {1, 0x0D442538, Ketchup<>::PSX_DiskRange(0x9D000)},
+                {0, 0x119BF9F8, SQKetchup<>::PSX_DiskRange(0x9D000)},
+                {1, 0x0D442538, SQKetchup<>::PSX_DiskRange(0x9D000)},
             }},
         }},
         {985, "MGS1_IT", {
             {"ITALY", {
-                {0, 0x119BF0C8, Ketchup<>::PSX_DiskRange(0x9D000)},
-                {1, 0x0D442538, Ketchup<>::PSX_DiskRange(0x9D000)},
+                {0, 0x119BF0C8, SQKetchup<>::PSX_DiskRange(0x9D000)},
+                {1, 0x0D442538, SQKetchup<>::PSX_DiskRange(0x9D000)},
             }},
         }},
         {986, "MGS1_ES", {
             {"SPAIN", {
-                {0, 0x119BF9F8, Ketchup<>::PSX_DiskRange(0x9D000)},
-                {1, 0x0D441C08, Ketchup<>::PSX_DiskRange(0x9D000)},
+                {0, 0x119BF9F8, SQKetchup<>::PSX_DiskRange(0x9D000)},
+                {1, 0x0D441C08, SQKetchup<>::PSX_DiskRange(0x9D000)},
             }},
         }},
     };
