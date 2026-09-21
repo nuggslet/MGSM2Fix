@@ -11,10 +11,26 @@ permissions:
   actions: write
 
 jobs:
+  ketchup-formats:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        architecture: [x64, Win32]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+    - name: Configure patch, cartridge and DS bundle checks
+      run: cmake -S tools\ketchup-deps -B patch-checks -A ${{ matrix.architecture }} -DKETCHUP_BUILD_CHECKS=ON
+    - name: Build and run all data-free Ketchup checks
+      run: .\tests\run_ketchup_checks.ps1 -BuildDirectory .\patch-checks
+
   native-tests:
     runs-on: windows-latest
     steps:
     - uses: actions/checkout@v4
+      with:
+        submodules: recursive
     - uses: ilammy/msvc-dev-cmd@v1
     - name: Standalone loader tests
       shell: cmd
@@ -38,6 +54,12 @@ jobs:
 
     - name: Self-test (data-free - PPF emitter, PCX codec, width model, load-delay scanner)
       run: py tools\integral-english\selftest.py
+
+    - name: Official catalogue, player-detail and native accelerator tests
+      run: py -m unittest discover -s tools\integral-english -p "test_*.py" -v
+
+    - name: Verify embedded official catalogue is current
+      run: py tools\integral-english\generate_official_catalogue.py --check
 
     - name: Compile-check every tool script
       shell: bash
@@ -74,21 +96,21 @@ jobs:
         path: |
           .\src\extern\zydis\msvc\bin\ReleaseX64
           .\src\extern\zydis\msvc\bin\ReleaseX86
-        key: zydis-${{ runner.os }}-v143-${{ steps.zydishash.outputs.hash }}
+        key: zydis-${{ runner.os }}-v145-${{ steps.zydishash.outputs.hash }}
 
     - name: Get WebM cache key
       id: webm
       run: |
         $revision = git -C src/extern/webmdshow rev-parse HEAD
-        "key=$env:ImageVersion-v143-$revision" >> $env:GITHUB_OUTPUT
+        "key=$env:ImageVersion-v145-$revision" >> $env:GITHUB_OUTPUT
 
     - name: Cache WebM decoder
       uses: actions/cache@v4
       with:
         path: |
-          MGSM2Fix/x64/*/webm/webm.lib
-          MGSM2Fix/x64/*/webm/webm.pdb
-          MGSM2Fix/x64/*/webm/webm.key
+          x64/*/webm/webm.lib
+          x64/*/webm/webm.pdb
+          x64/*/webm/webm.key
         key: webm-${{ runner.os }}-${{ steps.webm.outputs.key }}-${{ hashFiles('build_webm.cmd') }}
 
     - name: Install Python dependencies
@@ -134,16 +156,16 @@ jobs:
       uses: microsoft/setup-msbuild@v2
 
     - name: Build Debug (x64)
-      run: msbuild MGSM2Fix.sln -t:rebuild -verbosity:diag -property:Configuration=Debug -property:Platform=x64 -property:PlatformToolset=v143
+      run: msbuild MGSM2Fix.sln -t:rebuild -verbosity:diag -property:Configuration=Debug -property:Platform=x64
 
     - name: Build Debug (x86)
-      run: msbuild MGSM2Fix.sln -t:rebuild -verbosity:diag -property:Configuration=Debug -property:Platform=x86 -property:PlatformToolset=v143
+      run: msbuild MGSM2Fix.sln -t:rebuild -verbosity:diag -property:Configuration=Debug -property:Platform=x86
 
     - name: Build Release (x64)
-      run: msbuild MGSM2Fix.sln -t:rebuild -verbosity:diag -property:Configuration=Release -property:Platform=x64 -property:PlatformToolset=v143
+      run: msbuild MGSM2Fix.sln -t:rebuild -verbosity:diag -property:Configuration=Release -property:Platform=x64
 
     - name: Build Release (x86)
-      run: msbuild MGSM2Fix.sln -t:rebuild -verbosity:diag -property:Configuration=Release -property:Platform=x86 -property:PlatformToolset=v143
+      run: msbuild MGSM2Fix.sln -t:rebuild -verbosity:diag -property:Configuration=Release -property:Platform=x86
 
     - name: Package
       run: |
@@ -153,6 +175,7 @@ jobs:
         cp .\README.md .\dist\README.md
         cp .\MGSM2Fix.ini .\dist\MGSM2Fix.ini
         cp .\LICENSES.txt .\dist\LICENSES.txt
+        cp -r .\x64\Release\licenses .\dist\licenses
         7z a -tzip MGSM2Fix_${{ steps.version.outputs.version }}.zip .\dist\*
 
     - name: Upload Artifact
@@ -162,7 +185,7 @@ jobs:
         path: .\dist\
 
   preview:
-    needs: [make, native-tests, integral-english-tools]
+    needs: [make, native-tests, integral-english-tools, ketchup-formats]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: windows-latest
     permissions:
@@ -203,7 +226,7 @@ jobs:
         updateOnlyUnreleased: true
 
   release:
-    needs: [make, native-tests, integral-english-tools]
+    needs: [make, native-tests, integral-english-tools, ketchup-formats]
     if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     permissions:

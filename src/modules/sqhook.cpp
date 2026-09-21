@@ -2,7 +2,7 @@
 #include "sqhook.h"
 
 #include "sqbinary.h"
-#include "sqresource.h"
+#include "sq_lifetime_trace.h"
 #include "sqemutask.h"
 #include "sqglobals.h"
 #include "sqhelper.h"
@@ -12,6 +12,8 @@
 
 #include "m2/epi.h"
 #include "ketchup.h"
+#include "ketchup_native.h"
+#include "sqjson.h"
 
 namespace
 {
@@ -29,7 +31,7 @@ namespace
         SQEmuState::activeSystem.store(system, std::memory_order_relaxed);
         coreReported = true;
         const char* name = activeCore.empty() ? M2Fix::SystemName(system) : activeCore.c_str();
-        spdlog::info("Active emulation core '{}' | System: {}", name, M2Fix::SystemName(system));
+        spdlog::info("[Emulator] Active core: {} ({}).", name, M2Fix::SystemName(system));
         ColorCorrection::OnCoreChanged();
     }
 }
@@ -77,6 +79,7 @@ std::vector<std::pair<std::string, SQFUNCTION<Q>>> SQHook<Q>::CallTable = {
     {"play_rankingattack",                      SQCall_begin_gameplay},
     {"mode_logo",                               SQCall_mode_logo},
     {"util_load_script",                        SQCall_util_load_script},
+    {"setDefaultPatch_MGS",                     SQCall_setDefaultPatch_MGS},
 };
 
 template <Squirk Q>
@@ -88,6 +91,7 @@ std::vector<std::pair<std::string, SQFUNCTION<Q>>> SQHook<Q>::ReturnTable = {
     {"init_system_last",                        SQReturn_init_system_last},
     {"_update_gadgets",                         _SQReturn_update_gadgets},
     {"_set_disk_patch",                         _SQReturn_set_disk_patch},
+    {"setDefaultPatch_MGS",                     SQReturn_setDefaultPatch_MGS},
     {"_get_disk_path",                          _SQReturn_get_disk_path},
     {"set_current_title_dev_id",                SQReturn_set_current_title_dev_id},
     {"set_game_regionTag",                      SQReturn_set_game_regionTag},
@@ -174,6 +178,20 @@ HSQUIRRELVM<Q> __fastcall SQHook<Q>::CreateVM(HSQUIRRELVM<Q> v, uintptr_t _EDX, 
     _ss(v)->_debuginfo = true;
 
     return v;
+}
+
+template <Squirk Q>
+void SQHook<Q>::Shutdown(SQSharedState<Q> *sharedState)
+{
+    DispatchGate.BeginShutdown(sharedState, [sharedState] {
+        auto resource = Resources.extract(sharedState);
+        if (resource.empty()) return;
+
+        const void *object = resource.mapped()->GetInstance()._unVal.pInstance;
+        SQLifetimeTrace::Event("resource.shutdown.begin", static_cast<int>(Q), object, sharedState);
+        resource.mapped().reset();
+        SQLifetimeTrace::Event("resource.shutdown.end", static_cast<int>(Q), object, sharedState);
+    });
 }
 
 template <Squirk Q>
@@ -375,12 +393,6 @@ void SQHook<Q>::SetPatchDataBlacklist(std::vector<unsigned char> data)
 }
 
 template <Squirk Q>
-void SQHook<Q>::SetTextureWhitelist(unsigned int id)
-{
-    TextureWhitelist.push_back(id);
-}
-
-template <Squirk Q>
 SQInteger SQHook<Q>::SQ_util_is_notice_skipable(HSQUIRRELVM<Q> v)
 {
     sq_pushbool(v, true);
@@ -456,6 +468,7 @@ SQInteger SQHook<Q>::SQReturn_util_get_memory_define_table(HSQUIRRELVM<Q> v)
 template <Squirk Q>
 SQInteger SQHook<Q>::SQCall_util_load_script(HSQUIRRELVM<Q> v)
 {
+	static std::set<std::string> scripts;
     Sqrat::Object<Q> object = SQHelper<Q>::GetParameter(1);
     if (object.GetType() == OT_ARRAY) {
         LoadScript = SQHelper<Q>::template MakeVector<std::string>(object);
@@ -463,6 +476,8 @@ SQInteger SQHook<Q>::SQCall_util_load_script(HSQUIRRELVM<Q> v)
         LoadScript.push_back(object.Cast<std::string>());
     }
     for (std::string & script : LoadScript) {
+        if (scripts.contains(script)) continue;
+        scripts.insert(script);
         spdlog::info("[SQ] Loading script {}.", script);
     }
     return 0;
@@ -628,7 +643,7 @@ SQInteger SQHook<Q>::SQReturn_init_system_last(HSQUIRRELVM<Q> v)
 template <Squirk Q>
 SQInteger SQHook<Q>::_SQReturn_update_gadgets(HSQUIRRELVM<Q> v)
 {
-    Ketchup<Q>::Update();
+    SQKetchup<Q>::Update();
     M2Fix::GameInstance().SQOnUpdateGadgets();
     Command();
     return 0;
@@ -695,7 +710,7 @@ SQInteger SQHook<Q>::SQNative_getRamValue(HSQUIRRELVM<Q> v)
     unsigned offset = SQHelper<Q>::GetObject(3).Cast<unsigned>();
 
     if (M2Fix::GameInstance().SQOnRamRead(width, offset)) {
-        spdlog::info("[SQ] getRamValue({}, 0x{:x}) called from {}", width, offset, CallStack(v));
+        spdlog::debug("[SQ] getRamValue({}, 0x{:x}) called from {}", width, offset, CallStack(v));
     }
     return 0;
 }
@@ -711,63 +726,90 @@ SQInteger SQHook<Q>::SQNative_setRamValue(HSQUIRRELVM<Q> v)
 
     // Let the game single out writes it cares about, and name the Squirrel
     // code that made them: function, source and line for every frame. The game
-    // may also rewrite the value; it is put back into the argument slot (this,
-    // width, offset, value sit at stackbase + 0..3) so the native writes it.
+    // may also redirect the address or rewrite the value before the native runs.
+    unsigned originalOffset = offset;
     unsigned original = value;
     if (M2Fix::GameInstance().SQOnRamWrite(width, offset, value)) {
-        spdlog::info("[SQ] setRamValue({}, 0x{:x}, 0x{:x}) called from {}", width, offset, original, CallStack(v));
+        spdlog::debug("[SQ] setRamValue({}, 0x{:x}, 0x{:x}) called from {}", width, originalOffset, original, CallStack(v));
     }
-    if (value != original) {
-        SQObjectPtr<Q> *obj = &v->_stack._vals[v->_stackbase + 3];
+    auto rewrite = [&](unsigned slot, unsigned current, unsigned previous) {
+        if (current == previous) return true;
+        SQObjectPtr<Q> *obj = &v->_stack._vals[v->_stackbase + slot];
         if (sq_type(*obj) == OT_INTEGER) {
-            _integer(*obj) = value;
+            _integer(*obj) = current;
+            return true;
         }
-        else {
-            spdlog::warn("[SQ] setRamValue's value argument is not an integer; left as 0x{:x}.", original);
-        }
-    }
+        spdlog::error("[SQ] Could not adjust a game RAM write (argument {}); the write was skipped.", slot);
+        return false;
+    };
+    if (!rewrite(2, offset, originalOffset) || !rewrite(3, value, original)) return 1;
 
-    Sqrat::RootTable root = Sqrat::RootTable<Q>();
-    Sqrat::Array<Q> patches = root.GetSlot("s_ram_patch_binary");
-
-    static unsigned address = 0;
-    static unsigned length = 0;
-    static unsigned index = 0;
-
-    if (address == 0) {
-        for (int i = 0; i < patches.Length(); ++i) {
-            Sqrat::Table<Q> _patch = *patches.GetValue<Sqrat::Table<Q>>(i);
-            unsigned addr = _patch["offset"].Cast<unsigned>() & 0xFFFFFF;
-            if (addr != offset) continue;
-            if (_patch.HasKey("data")) {
-                Sqrat::Array<Q> data = _patch["data"].Cast<Sqrat::Array<Q>>();
-                length = data.Length();
-            }
-            else {
-                Sqrat::Object<Q> _binary = _patch["binary"].Cast<Sqrat::Object<Q>>();
-                SQBinary<Q> binary = _binary.GetObject();
-                length = binary.Size();
-            }
-            address = addr;
-            break;
-        }
-    }
-    if (address == 0) return ret;
-
-    if (M2Config::bPatchesDisableRAM && address != 0x200000) {
-        if (index == 0) {
-            spdlog::info("[SQ] [Patch] filtering RAM patch offset 0x{:x} with size 0x{:x}.", address, length);
-        }
-        ret = 1;
-    }
-
-    if (length != 0 && ++index == length) {
-        address = 0;
-        length = 0;
-        index = 0;
+    try {
+        if (OfficialRam.Observe(width, offset, value)) ret = 1;
+    } catch (const std::logic_error &error) {
+        spdlog::critical("[Ketchup] Could not record the official RAM patches ({}); the game cannot continue. Please report this with your log.", error.what());
+        std::terminate();
     }
 
     return ret;
+}
+
+template <Squirk Q>
+SQInteger SQHook<Q>::SQCall_setDefaultPatch_MGS(HSQUIRRELVM<Q> v)
+{
+    Sqrat::RootTable root = Sqrat::RootTable<Q>();
+    Sqrat::Array<Q> patches = root.GetSlot("s_ram_patch_binary");
+    std::vector<Ketchup::OfficialRamSpan> spans;
+    for (int i = 0; i < patches.Length(); ++i) {
+        Sqrat::Table<Q> patch = *patches.GetValue<Sqrat::Table<Q>>(i);
+        const auto address = patch["offset"].Cast<unsigned>() & 0xFFFFFF;
+        SQInteger size;
+        if (patch.HasKey("data")) size = patch["data"].Cast<Sqrat::Array<Q>>().Length();
+        else {
+            SQBinary<Q> binary(patch["binary"].GetObject());
+            size = binary.Size();
+        }
+        if (size < 0) {
+            spdlog::critical("[Ketchup] An official RAM patch has an invalid size; the game cannot continue. Please report this with your log.");
+            std::terminate();
+        }
+        const bool enabled = (!M2Config::bPatchesDisableRAM || address == 0x200000)
+            && !M2Fix::GameInstance().SQFilterRamPatch(SQTitleProf<Q>::GetDisk(), address, static_cast<size_t>(size));
+        spans.push_back({address, static_cast<size_t>(size), enabled});
+        if (!enabled && M2Config::bPatchesDisableRAM)
+            spdlog::info("[SQ] [Patch] filtering RAM patch offset 0x{:x} with size 0x{:x}.", address, size);
+    }
+    try {
+        OfficialRam.Begin(std::to_string(SQGlobals<Q>::GetTitle())
+            + "/" + SQSystemData<Q>::SettingETC::GetVersion(), spans);
+    } catch (const std::logic_error &error) {
+        spdlog::critical("[Ketchup] Could not select the official RAM patches ({}); the game cannot continue. Please report this with your log.", error.what());
+        std::terminate();
+    }
+    return 0;
+}
+
+template <Squirk Q>
+SQInteger SQHook<Q>::SQReturn_setDefaultPatch_MGS(HSQUIRRELVM<Q> v)
+{
+    try {
+        if (KetchupNative::RecordOfficialRam(OfficialRam.Finish()))
+            SQKetchup<Q>::ResetRam();
+        // Changing high precision resets the game after its disc patches were
+        // registered, so compose again for the boot that is now starting.
+        if (KetchupNative::HighpChanged())
+            RecomposeDiscPatches(v);
+        SQKetchup<Q>::ApplyComposedRam();
+    }
+    catch (const std::logic_error &error) {
+        spdlog::critical("[Ketchup] Could not apply the official RAM patches ({}); the game cannot continue. Please report this with your log.", error.what());
+        std::terminate();
+    }
+    catch (const std::runtime_error &error) {
+        spdlog::critical("[Ketchup] Could not apply the official RAM patches ({}); the game cannot continue. Please report this with your log.", error.what());
+        std::terminate();
+    }
+    return 0;
 }
 
 template <Squirk Q>
@@ -810,10 +852,13 @@ SQInteger SQHook<Q>::SQNative_entryCdRomPatch(HSQUIRRELVM<Q> v)
         for (size_t i = 0; i < buffer.size() && i < 256; i++) {
             hex += fmt::format("{:02x}", buffer[i]);
         }
-        spdlog::info("[SQ] [Patch] WATCH {}: CD-ROM patch {} at offset 0x{:x},"
+        spdlog::debug("[SQ] [Patch] WATCH {}: CD-ROM patch {} at offset 0x{:x},"
             " {} bytes{}: {}", watch.label, file.empty() ? "<data>" : file, offset,
             buffer.size(), buffer.size() > 256 ? " (first 256)" : "", hex);
     }
+
+    if (M2Fix::GameInstance().SQFilterCdRomPatch(SQTitleProf<Q>::GetDisk(), offset, buffer, file))
+        return 1;
 
     for (auto &filter : FileBlacklist)
     {
@@ -862,14 +907,7 @@ SQInteger SQHook<Q>::SQNative_entryTexturePatch(HSQUIRRELVM<Q> v)
 {
     unsigned id = SQHelper<Q>::GetObject(2).Cast<unsigned>();
 
-    if (TextureWhitelist.empty()) return 0;
-    for (auto &filter : TextureWhitelist)
-    {
-        if (filter == id) return 0;
-    }
-
-    spdlog::info("[SQ] [Patch] filtering texture patch ID 0x{:x}.", id);
-    return 1;
+    return M2Fix::GameInstance().SQFilterTexturePatch(id) ? 1 : 0;
 }
 
 template <Squirk Q>
@@ -930,8 +968,22 @@ SQInteger SQHook<Q>::SQReturn_setSmoothing(HSQUIRRELVM<Q> v)
 template <Squirk Q>
 SQInteger SQHook<Q>::_SQReturn_set_disk_patch(HSQUIRRELVM<Q> v)
 {
-    Ketchup<Q>::Process(v);
+    Sqrat::RootTable root = Sqrat::RootTable<Q>();
+    Sqrat::Array<Q> patches = root.GetSlot("s_ram_patch_binary");
+    if (patches.Length() == 0)
+        KetchupNative::RecordOfficialRam({std::to_string(SQGlobals<Q>::GetTitle())
+            + "/" + SQSystemData<Q>::SettingETC::GetVersion(), {}});
+    SQKetchup<Q>::Process(v);
     return 0;
+}
+
+template <Squirk Q>
+void SQHook<Q>::RecomposeDiscPatches(HSQUIRRELVM<Q> v)
+{
+    // The native reader applies high precision as it reads, so the disc patches
+    // registered for this reset remain valid; only the composition is stale.
+    spdlog::info("[Ketchup] Reapplying mods for the new high-precision setting.");
+    _SQReturn_set_disk_patch(v);
 }
 
 template <Squirk Q>
@@ -1030,10 +1082,17 @@ SQInteger SQHook<Q>::_SQReturn_setting_screen_set_parameter_auto_size(HSQUIRRELV
 template <Squirk Q>
 void SQHook<Q>::FixScript(HSQUIRRELVM<Q> v)
 {
+    if (!v || !DispatchGate.CanDispatch(_ss(v))) return;
+    SQSharedState<Q> *sharedState = _ss(v);
     M2FixData<Q> *data = EnsureFixData(v);
     if (data->func.empty()) return;
 
-    SQResource<Q>::GetInstance().Poll();
+    auto resource = Resources.find(sharedState);
+    if (resource == Resources.end()) {
+        resource = Resources.emplace(sharedState, std::make_unique<SQResource<Q>>()).first;
+    }
+    resource->second->Poll();
+    if (!DispatchGate.CanDispatch(sharedState)) return;
     
     switch (data->event_type) {
         case 'c':
@@ -1052,6 +1111,27 @@ void SQHook<Q>::FixScript(HSQUIRRELVM<Q> v)
             break;
         default: break;
     }
+}
+
+template <Squirk Q>
+SQInteger SQHook<Q>::SQNative_find(HSQUIRRELVM<Q> v, SQFUNCTION<Q> original)
+{
+    if (sq_gettop(v) < 2) return original(v);
+    auto self = SQHelper<Q>::GetObject(1, v);
+    auto resource = Sqrat::RootTable<Q>(v).GetSlot("Resource");
+    if (self.GetType() != OT_INSTANCE || resource.GetType() != OT_CLASS)
+        return original(v);
+    bool matches = false;
+    for (auto *type = _instance(self.GetObject())->_class; type; type = type->_base)
+        if (type == _class(resource.GetObject())) matches = true;
+    if (!matches || sq_gettype(v, 2) != OT_STRING) return original(v);
+    const SQChar *name = nullptr;
+    if (SQ_FAILED(sq_getstring(v, 2, &name))) return original(v);
+    const std::string resourceName(name, static_cast<size_t>(sq_getsize(v, 2)));
+    const auto *replacement = Ketchup::Assets::Current().Find(resourceName);
+    if (!replacement || replacement->raw) return original(v);
+    return SQFindJson(v, original, replacement->root, resourceName,
+        [](const std::string &message) { spdlog::error("[Ketchup] [Assets] {}", message); });
 }
 
 template <Squirk Q>
@@ -1094,10 +1174,33 @@ SQInteger SQHook<Q>::HookNative(HSQUIRRELVM<Q> v)
         std::string str;
         if (cstr) str = cstr;
 
+		static const std::vector<std::string> mask = {
+			"conv_checked_path"
+        };
+		static const std::vector<std::string> match = {
+			"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"
+		};
+
+        bool print = true;
         if (!str.empty()) {
-            spdlog::info("[SQ] [printf] {}", str);
+			for (auto &x : mask) {
+				if (str.contains(x)) {
+                    print = false;
+				}
+			}
+            for (auto &x : match) {
+				if (str == x) {
+					print = false;
+				}
+            }
+            if (print) {
+                spdlog::info("[SQ] [printf] {}", str);
+            }
         }
     }
+
+    if (name && strcmp(name, "find") == 0 && M2Config::bKetchupAssets)
+        return SQNative_find(v, func);
 
     if (FixNative(v, func, closure, name)) {
         return func(v);
@@ -1310,7 +1413,19 @@ SQInteger SQHook<Q>::Hook(HSQUIRRELVM<Q> v)
         Trace(v);
     }
 
-    FixScript(v);
+    bool dispatch = true;
+    if (data->event_type == 'r') {
+        // Tail calls emit _ncalls returns with the same innermost closure.
+        const auto frame = v->_callsstacksize - 2;
+        try {
+            if (frame < 0) throw std::invalid_argument("Missing Squirrel return frame");
+            dispatch = data->returns.ShouldDispatch(static_cast<size_t>(frame), v->_callsstack[frame]._ncalls);
+        } catch (const std::logic_error &error) {
+            spdlog::critical("[SQ] Script tracking failed ({}); the game cannot continue. Please report this with your log.", error.what());
+            std::terminate();
+        }
+    }
+    if (dispatch) FixScript(v);
 
     v->_debughook = debughook;
     return 0;
@@ -1503,6 +1618,21 @@ void SQHook<Q>::Load()
 #ifdef _WIN64
         case M2FixGame::MGS1:
         {
+            // At +7, RDI holds SQSharedState<Standard>, before root-VM Finalize.
+            // Observed at game RVA 0x5DA431; use the surrounding instructions,
+            // not an ASLR-dependent address. Cleanup must precede both the
+            // virtual call through [rootVm->vtable+0x18] and shared-state teardown.
+            if (!M2Hook::GetInstance().MidHook(
+                "48 8B B8 F8 00 00 00 48 8B 8F 90 00 00 00 "
+                "48 8B 01 FF 50 18 48 8B CF E8 ?? ?? ?? ?? "
+                "8B 05 ?? ?? ?? ?? 85 C0",
+                7, [](safetyhook::Context &ctx) {
+                    SQHook<Squirk::Standard>::Shutdown(
+                        reinterpret_cast<SQSharedState<Squirk::Standard> *>(ctx.rdi));
+                }, "[SQ-64<Standard>] SQResource pre-shutdown")) {
+                spdlog::warn("[SQ] Could not hook script shutdown; the game may crash on exit.");
+            }
+
             M2Hook::GetInstance().Hook(
                 "48 C7 81 0C 01 00 00 FF FF FF FF 48 89 B1 F0 00",
                 -0xC4, SQHook<Squirk::Standard>::CreateVM, "[SQ-64<Standard>] SQVM::SQVM"

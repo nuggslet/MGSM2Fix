@@ -165,6 +165,7 @@ void SQSharedState<Q>::Init()
 template <Squirk Q>
 SQSharedState<Q>::~SQSharedState()
 {
+	SQLifetimeTrace::Event("sharedstate.destroy.begin", static_cast<int>(Q), this, this);
 #ifdef _SQ_M2
 #ifndef NO_GARBAGE_COLLECTOR
 	SQCollectable<Q> *t = _gc_chain;
@@ -228,6 +229,7 @@ SQSharedState<Q>::~SQSharedState()
 	sq_delete(_metamethods,SQObjectPtrVec<Q>);
 	sq_delete(_stringtable,StringTable<Q>);
 	if(_scratchpad)SQ_FREE(_scratchpad,_scratchpadsize);
+	SQLifetimeTrace::Event("sharedstate.destroy.end", static_cast<int>(Q), this, this);
 }
 
 template <Squirk Q>

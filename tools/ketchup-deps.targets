@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <KetchupCMake Condition="'$(KetchupCMake)'==''">$(VSInstallDir)Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe</KetchupCMake>
+    <KetchupDepsDirectory>$(ProjectDir)$(Platform)\ketchup-deps-$(PlatformToolset)</KetchupDepsDirectory>
+    <KetchupCMakeGenerator Condition="'$(VisualStudioVersion)'=='17.0'">Visual Studio 17 2022</KetchupCMakeGenerator>
+    <KetchupCMakeGenerator Condition="'$(KetchupCMakeGenerator)'==''">Visual Studio 18 2026</KetchupCMakeGenerator>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>$(KetchupDepsDirectory)\lib\$(Configuration)\ketchup_delta.lib;$(KetchupDepsDirectory)\lib\$(Configuration)\xdelta3.lib;$(KetchupDepsDirectory)\lib\$(Configuration)\lzma.lib;$(KetchupDepsDirectory)\lib\$(Configuration)\zlib.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <Target Name="BuildKetchupPatchDependencies" BeforeTargets="ClCompile;Link">
+    <Exec Command="&quot;$(KetchupCMake)&quot; -S &quot;$(ProjectDir)tools\ketchup-deps&quot; -B &quot;$(KetchupDepsDirectory)&quot; -G &quot;$(KetchupCMakeGenerator)&quot; -A $(Platform) -T $(PlatformToolset) -DFETCHCONTENT_BASE_DIR=&quot;$(KetchupDepsDirectory)\_deps&quot;" />
+    <Exec Command="&quot;$(KetchupCMake)&quot; --build &quot;$(KetchupDepsDirectory)&quot; --config $(Configuration) --target ketchup_delta --parallel" />
+  </Target>
+  <Target Name="CopyKetchupPatchNotices" AfterTargets="Link">
+    <ItemGroup>
+      <KetchupPatchNotice Include="$(KetchupDepsDirectory)\licenses\*.txt" />
+    </ItemGroup>
+    <Copy SourceFiles="@(KetchupPatchNotice)" DestinationFolder="$(OutDir)licenses" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

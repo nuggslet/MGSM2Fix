@@ -1,7 +1,7 @@
 // Native tests exercise the SAME planner Ketchup calls, without starting MGS1.
 // Optional argument: a directory of real VR PPFs and JSON companions. Emit all
 // four English/grenade plans for verify_patch_options.py to apply to the discs.
-#include "../../src/games/mgs1_patch_options.h"
+#include "../../src/games/mgs1/mgs1_patch_options.h"
 #include "../../src/m2fix/patch_range.h"
 #include "../../src/m2fix/ram_patch.h"
 #include <chrono>
@@ -66,6 +66,11 @@ void synthetic_checks() {
     data.pop_back(); rejected = false;
     try { digits(data, meta); } catch (const std::exception &) { rejected = true; }
     require(rejected, "synthetic truncated record refused");
+    const auto story = dir / "INTEGRAL_disc1_en_menu.ppf";
+    std::ofstream(story).put('\0');
+    const auto storyPlan = prepare(dir, 99, "INTEGRAL", 0, Settings{});
+    for (const auto &patch : storyPlan.patches)
+        require(patch.group.empty(), "option selection does not infer ordered groups from filenames");
 }
 
 int main(int argc, char **argv)

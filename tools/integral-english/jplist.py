@@ -81,12 +81,12 @@ import portio
 import vr_sweep
 from audit_text import game_text
 from iso import Disc
-from portio import INTEGRAL_IMAGES, USA_IMAGES
+from portio import INTEGRAL_IMAGES
+from m2archive import open_rom
 from vrlib import int_disc, stage_gcx
 from workdir import GAME, WORK
 
 CONTAINER = GAME + '/windata/dlc/dlc_japan.bin'
-USA_CONTAINER = GAME + '/windata/alldata.bin'
 CORE = b'\x81\x82\x96'                      # kana and kanji banks
 INTERIOR = b'\x80\x90\x9a\xc1\xc2\xd0'      # Latin, punctuation, buttons, controls
 RUN = re.compile(b'(?:[' + re.escape(CORE + INTERIOR) + b'][\x00-\xff])+')
@@ -185,10 +185,7 @@ def usa_run_set(disc_ix, want, minimum):
     USA left Japanese too, which is a different category from Integral-only
     content. Subtracting this is what makes the list mean what it says.
     """
-    try:
-        image = Disc(USA_CONTAINER, USA_IMAGES[disc_ix])
-    except Exception:
-        return None
+    image = open_rom('MGS_US_DISC%d-washed.bin' % (disc_ix + 1))
     try:
         files = {n.upper(): (l, s) for n, l, s, d in image.walk() if not d}
         if want not in files:

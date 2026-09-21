@@ -381,3 +381,5 @@ tools/integral-english/bridge.log
 tools/integral-english/reference/
 tools/integral-english/*.png
 tools/integral-english/*.jpg
+
+!tests/includes.rsp

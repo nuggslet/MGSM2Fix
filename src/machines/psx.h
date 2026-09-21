@@ -23,6 +23,20 @@ public:
     virtual void UpdateScreenGeometry(unsigned int, unsigned int, unsigned int, unsigned int, unsigned int) override;
     virtual void UpdateGraphicsSettings(bool) override;
 
+    struct ScreenGeometry
+    {
+        unsigned int Width;
+        unsigned int Height;
+        unsigned int ScaleX;
+        unsigned int ScaleY;
+        unsigned int Mode;
+    };
+
+    static ScreenGeometry GetScreenGeometry()
+    {
+        return { ScreenWidth, ScreenHeight, ScreenScaleX, ScreenScaleY, ScreenMode };
+    }
+
     static PSXFUNCTION UserHandler(M2_EmuR3000 *cpu, unsigned int address);
 
     static void main(struct M2_EmuR3000 *cpu);
@@ -51,7 +65,6 @@ private:
     static void __cdecl LoadImage(void *image, unsigned int size);
 
     static int R3000_Execute(struct M2_EmuR3000 *cpu, int cycle, unsigned int address);
-    static int R3000_Step(struct M2_EmuR3000 *cpu, int cycle, unsigned int address);
 
     static void GTE_RotTransPersSX2(safetyhook::Context & ctx);
 #ifdef _WIN64
@@ -59,6 +72,10 @@ private:
     static void GPU_SetResolution(safetyhook::Context & ctx);
     static void GPU_SetSmoothing(safetyhook::Context & ctx);
     static void GPU_PolygonCommand(safetyhook::Context & ctx);
+    static void ReloadMachine(M2_EmuPSX *machine, void *param);
+    static M2_EmuPSX *GPU_DiagnosticCreateMachine(void **interfaces);
+    static void GPU_DiagnosticDestroyMachine(M2_EmuPSX *machine);
+    static void GPU_BadCommand(safetyhook::Context &ctx);
 #endif
 
 public:

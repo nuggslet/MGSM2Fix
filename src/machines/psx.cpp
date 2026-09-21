@@ -1,5 +1,16 @@
 #include "m2fix.h"
 #include "psx.h"
+#include "mgs1_session.h"
+#include "mgs1_render_capture.h"
+#ifdef _WIN64
+#include "psx_gpu_diagnostics.h"
+#include "mgs1_primitive_init.h"
+#include <atomic>
+namespace
+{
+    PSXGPUDiagnostics::Owners GPUDiagnosticOwners;
+}
+#endif
 
 std::map<unsigned, PSXFUNCTION> PSX::VectorHandlers = {
     {0xA, Kernel_Event},
@@ -95,12 +106,13 @@ M2_EmuPSX_Module *PSX::LoadUserModule(M2_EmuPSX_Module *mod)
         return _mod;
     }
 
-    M2_EmuPSX_TableEntry *_table = new M2_EmuPSX_TableEntry[user->count];
-    memcpy(_table, user->table, sizeof(M2_EmuPSX_TableEntry) * user->count);
-
-    M2_EmuPSX_UserModule *_user = new M2_EmuPSX_UserModule;
+    // The native importer reads only this record's own table; adjacent
+    // same-checksum records are never registered, so they are not cloned.
+    auto *table = new M2_EmuPSX_TableEntry[user->count];
+    memcpy(table, user->table, sizeof(M2_EmuPSX_TableEntry) * user->count);
+    auto *_user = new M2_EmuPSX_UserModule;
     memcpy(_user, user, sizeof(M2_EmuPSX_UserModule));
-    _user->table = _table;
+    _user->table = table;
 
     M2_EmuPSX_Module *_mod = new M2_EmuPSX_Module;
     memcpy(_mod, mod, sizeof(M2_EmuPSX_Module));
@@ -139,12 +151,6 @@ int PSX::R3000_Execute(M2_EmuR3000 *cpu, int cycle, unsigned int address)
     return ret;
 }
 
-int PSX::R3000_Step(M2_EmuR3000 *cpu, int cycle, unsigned int address)
-{
-    int ret = M2Hook::GetInstance().Invoke<int>(R3000_Step, cpu, cycle, address);
-    return ret;
-}
-
 void PSX::main(M2_EmuR3000 *cpu)
 {
     Emulator = cpu->Bus->Machine;
@@ -161,15 +167,15 @@ void PSX::main(M2_EmuR3000 *cpu)
     spdlog::info("[PSX] Bus at {}.", fmt::ptr(psx->Bus));
     spdlog::info("[PSX] R3000 at {}.", fmt::ptr(psx->DevR3000));
     spdlog::info("[PSX] GTE at {}.", fmt::ptr(cpu->CoprocGTE));
-    spdlog::info("[PSX] CDROM at {}.", psx->DevCDROM);
+    spdlog::info("[PSX] CDROM at {}.", fmt::ptr(psx->DevCDROM));
     spdlog::info("[PSX] DMAC at {}.", fmt::ptr(psx->DevDMAC));
     spdlog::info("[PSX] GPU at {}.", fmt::ptr(psx->DevGPU));
     spdlog::info("[PSX] VRAM at {}.", fmt::ptr(psx->DevGPU->MemoryVRAM));
-    spdlog::info("[PSX] INTC at {}.", psx->DevINTC);
-    spdlog::info("[PSX] MDEC at {}.", psx->DevMDEC);
+    spdlog::info("[PSX] INTC at {}.", fmt::ptr(psx->DevINTC));
+    spdlog::info("[PSX] MDEC at {}.", fmt::ptr(psx->DevMDEC));
     spdlog::info("[PSX] RTC at {}.", fmt::ptr(psx->DevRTC));
-    spdlog::info("[PSX] SIO at {}.", psx->DevSIO);
-    spdlog::info("[PSX] SPU at {}.", psx->DevSPU);
+    spdlog::info("[PSX] SIO at {}.", fmt::ptr(psx->DevSIO));
+    spdlog::info("[PSX] SPU at {}.", fmt::ptr(psx->DevSPU));
 
     if (cpu->Execute != R3000_Execute)
     {
@@ -222,6 +228,11 @@ int PSX::Kernel_Vector(M2_EmuR3000 *cpu, int cycle, unsigned int address)
 
     unsigned int ra = cpu->Reg[31];
     unsigned int r9 = cpu->Reg[9];
+
+    // Counter 1 brackets DG_SortChanlSystem's complete geometry pipeline.
+    if (M2Fix::Game() == M2FixGame::MGS1 && r9 == 0x17 && cpu->Reg[4] == 0xF2000001) {
+        MGS1Session::OnCounter(cpu);
+    }
 
     if (M2Config::iEmulatorLevel >= 1) {
         spdlog::info("[PSX] Vector({}: 0x{:x}): 0x{:x}.", Libraries[r9 >> 8], r9 & 0xFF, ra);
@@ -325,6 +336,7 @@ void __cdecl PSX::CommandR3000(M2_EmuR3000 *cpu, int cmd, unsigned int **args)
     {
         case 6:
         {
+            if (M2Fix::Game() == M2FixGame::MGS1) MGS1Session::Remove(psx);
             LoadImage(psx->MemoryDRAM, psx->ImageDRAM[2]);
             break;
         }
@@ -335,6 +347,9 @@ void __cdecl PSX::CommandR3000(M2_EmuR3000 *cpu, int cmd, unsigned int **args)
     bool ret = M2Fix::GameInstance().EPIOnCommandCPU(cpu, cmd, args);
     if (ret) {
         M2Hook::GetInstance().Invoke<void>(CommandR3000, cpu, cmd, args);
+        if (cmd == 6 && M2Fix::Game() == M2FixGame::MGS1) {
+            MGS1Session::Initialize(cpu);
+        }
     }
 }
 
@@ -497,9 +512,120 @@ void PSX::GPU_PolygonCommand(safetyhook::Context & ctx)
     bool fy = collapse(y, v, 8);
     bool fx = collapse(x, u, 0);
     if ((fy || fx) && M2Config::iEmulatorLevel >= 2) {
-        spdlog::info("[PSX] GPU_PolygonCommand: GP0(0x{:02X}) {} snapped {}{}.", cmd,
+        spdlog::info("[PSX] GPU::PolygonCommand: GP0(0x{:02X}) {} snapped {}{}.", cmd,
             n == 4 ? "quad" : "triangle", fy ? "V" : "", fx ? "U" : "");
     }
+}
+void PSX::ReloadMachine(M2_EmuPSX *machine, void *param)
+{
+    M2Hook::GetInstance("psx_primitive_init").Invoke<void>(ReloadMachine, machine, param);
+    try
+    {
+        if (!machine || !machine->DevR3000)
+            throw std::runtime_error("Reloaded PSX machine has no CPU");
+        const auto &cpu = *machine->DevR3000;
+        if (!cpu.BufferDRAM || cpu.OffsetDRAM != 0 || cpu.SizeDRAM > 4 * 1024 * 1024)
+            throw std::runtime_error("Reloaded PSX machine has unsupported guest RAM backing");
+        switch (MGS1PrimitiveInit::Apply(std::span(cpu.BufferDRAM, cpu.SizeDRAM)))
+        {
+            case MGS1PrimitiveInit::Result::Applied:
+                spdlog::info("[MGS 1] DG_MakePrim initialization fix applied.");
+                break;
+            case MGS1PrimitiveInit::Result::AlreadyApplied:
+                spdlog::debug("[MGS 1] DG_MakePrim initialization fix already present.");
+                break;
+            case MGS1PrimitiveInit::Result::Unsupported:
+                spdlog::debug("[MGS 1] DG_MakePrim initialization fix skipped: game code does not match the supported version.");
+                break;
+        }
+    }
+    catch (const std::exception &error)
+    {
+        spdlog::error("[MGS 1] DG_MakePrim initialization fix failed: {}.", error.what());
+    }
+}
+
+M2_EmuPSX *PSX::GPU_DiagnosticCreateMachine(void **interfaces)
+{
+    auto *machine = M2Hook::GetInstance("psx_gpu_diagnostics").Invoke<M2_EmuPSX *>(GPU_DiagnosticCreateMachine, interfaces);
+    try
+    {
+        if (!machine) throw std::runtime_error("Native PSX factory returned no machine");
+        GPUDiagnosticOwners.Add(*machine);
+    }
+    catch (const std::exception &error)
+    {
+        spdlog::warn("[PSX] [GPU] GPU error reports unavailable for this machine: {}.", error.what());
+    }
+    return machine;
+}
+
+void PSX::GPU_DiagnosticDestroyMachine(M2_EmuPSX *machine)
+{
+    MGS1Session::Remove(machine);
+    try
+    {
+        GPUDiagnosticOwners.Remove(*machine);
+    }
+    catch (const std::exception &error)
+    {
+        spdlog::warn("[PSX] [GPU] Could not stop GPU error reports for this machine: {}.", error.what());
+    }
+    M2Hook::GetInstance("psx_machine_lifetime").Invoke<void>(GPU_DiagnosticDestroyMachine, machine);
+}
+
+void PSX::GPU_BadCommand(safetyhook::Context &ctx)
+{
+    static_assert(offsetof(M2_EmuGPU_MGS1, FIFO) == 0x2C);
+    static_assert(offsetof(M2_EmuGPU_MGS1, FIFOWritePosition) == 0x6C);
+    static_assert(offsetof(M2_EmuGPU_MGS1, TransferBufferPosition) == 0x200098);
+    static_assert(offsetof(M2_EmuDMAC, Regs) == 0x50);
+    static_assert(sizeof(M2_EmuPSX) == 0x98 && offsetof(M2_EmuPSX, DevGPU) == 0x58);
+    static_assert(offsetof(M2_EmuR3000, SizeDRAM) == 0x12C && offsetof(M2_EmuR3000, BufferDRAM) == 0x130);
+    static std::atomic<unsigned> captures = 0;
+    const auto index = captures.fetch_add(1);
+    if (index >= 4)
+    {
+        if (index == 4) spdlog::warn("[PSX] [GPU] GPU error report limit reached; further GPU errors are not saved.");
+        return;
+    }
+    const auto &gpu = *reinterpret_cast<const M2_EmuGPU_MGS1 *>(ctx.rbx);
+    spdlog::error("[PSX] [GPU] The emulated GPU rejected command 0x{:08X}.", gpu.FIFO[0]);
+    spdlog::debug("[PSX] [GPU] GP0 0x{:08X}, state={}, FIFO={}, transfer X={}..{}, cursor=({},{}), bottom={}, pixels={}.",
+        gpu.FIFO[0], gpu.State, gpu.FIFOWritePosition, gpu.TransferLeft, gpu.TransferRight,
+        gpu.TransferX, gpu.TransferY, gpu.TransferBottom, gpu.TransferBufferPosition);
+    try
+    {
+        // The matched branch's epilogue restores RBX after releasing 0x40 stack bytes.
+        const auto stackWord = [&](size_t offset) {
+            uintptr_t word;
+            std::memcpy(&word, reinterpret_cast<const void *>(ctx.rsp + offset), sizeof(word));
+            return word;
+        };
+        const json host {
+            {"image_base", reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr))},
+            {"mod_base", reinterpret_cast<uintptr_t>(GetModuleHandleW(L"MGSM2Fix.asi"))},
+            {"return_address", stackWord(0x48)}, {"caller_rbx", stackWord(0x40)},
+            {"caller_rdi", stackWord(0x58)},
+            {"rax", ctx.rax}, {"rbx", ctx.rbx}, {"rcx", ctx.rcx}, {"rdx", ctx.rdx},
+            {"rsi", ctx.rsi}, {"rdi", ctx.rdi}, {"rbp", ctx.rbp}, {"rsp", ctx.rsp},
+            {"r8", ctx.r8}, {"r9", ctx.r9}, {"r10", ctx.r10}, {"r11", ctx.r11},
+            {"r12", ctx.r12}, {"r13", ctx.r13}, {"r14", ctx.r14}, {"r15", ctx.r15}
+        };
+        const auto prefix = std::filesystem::path(M2Hook::GetInstance().ModulePath()).parent_path()
+            / fmt::format("MGSM2Fix-gpu-{}-{}-{}", GetCurrentProcessId(), GetTickCount64(), index + 1);
+        GPUDiagnosticOwners.WithOwner(gpu, [&](const M2_EmuPSX &machine) {
+            PSXGPUDiagnostics::Save(prefix, machine, gpu, host, [](DWORD error) {
+                spdlog::error("[PSX] [GPU] Could not delete incomplete GPU error report (Windows error {}).", error);
+            });
+        });
+        spdlog::warn("[PSX] [GPU] Saved GPU error report to {}.json and {}.ram.bin; please attach both to a bug report.", prefix.string(), prefix.string());
+    }
+    catch (const std::exception &error)
+    {
+        spdlog::error("[PSX] [GPU] Could not save GPU error report: {}.", error.what());
+    }
+    spdlog::default_logger()->flush();
 }
 #endif
 
@@ -510,6 +636,7 @@ void __cdecl PSX::CommandR3000101(M2_EmuR3000 *cpu, int cmd, unsigned int **args
     {
         case 6:
         {
+            if (M2Fix::Game() == M2FixGame::MGS1) MGS1Session::Remove(psx);
             LoadImage(psx->MemoryDRAM, psx->ImageDRAM[2]);
             break;
         }
@@ -520,6 +647,9 @@ void __cdecl PSX::CommandR3000101(M2_EmuR3000 *cpu, int cmd, unsigned int **args
     bool ret = M2Fix::GameInstance().EPIOnCommandCPU(cpu, cmd, args);
     if (ret) {
         M2Hook::GetInstance().Invoke<void>(CommandR3000101, cpu, cmd, args);
+        if (cmd == 6 && M2Fix::Game() == M2FixGame::MGS1) {
+            MGS1Session::Initialize(cpu);
+        }
     }
 }
 
@@ -555,10 +685,6 @@ void PSX::Load()
                 0, PSX::LoadModule, "[PSX] m2epi_load_module"
             );
 
-            M2Hook::GetInstance().Hook(
-                "8B 54 24 04 56 8B 74 24 0C 3B 72 3C 7C 20 81 7A",
-                0, PSX::R3000_Step, "[PSX] r3000_step"
-            );
 #else
             M2Hook::GetInstance().Hook(
                 "48 89 5C 24 18 48 89 74 24 20 57 48 83 EC 40 4D",
@@ -575,10 +701,6 @@ void PSX::Load()
                 -0x11, PSX::LoadModule, "[PSX] m2epi_load_module"
             );
 
-            M2Hook::GetInstance().Hook(
-                "40 57 48 83 EC 20 8B FA 3B 51 78 7C 2E 48 8D 05",
-                0, PSX::R3000_Step, "[PSX] r3000_step"
-            );
 #endif
 
             break;
@@ -599,11 +721,6 @@ void PSX::Load()
             M2Hook::GetInstance().Hook(
                 "48 8B F9 4D 85 C9 74 3B 4C 8B 11 0F 1F 84 00 00",
                 -0xD, PSX::LoadModule, "[PSX] m2epi_load_module"
-            );
-
-            M2Hook::GetInstance().Hook(
-                "40 57 48 83 EC 20 8B FA 3B 51 78 7C 2E 48 8D 05",
-                0, PSX::R3000_Step, "[PSX] r3000_step"
             );
 
             break;
@@ -693,37 +810,80 @@ void PSX::Load()
 #ifndef _WIN64
             M2Hook::GetInstance().MidHook(
                 "8B D8 8B CA 8B 86 E0 00 00 00 99 03 D8 13 CA 0F",
-                0, PSX::GTE_RotTransPersSX2, "[PSX] GTE_RotTransPersSX2"
+                0, PSX::GTE_RotTransPersSX2, "[PSX] GTE::RotTransPersSX2"
             );
+            MGS1Session::Load();
 #else
             M2Hook::GetInstance().MidHook(
                 "4D 0F AF C1 4C 03 C0 49 C1 F8 10 41 81 F8 00 FC",
-                0, PSX::GTE_RotTransPersSX2, "[PSX] GTE_RotTransPersSX2"
+                0, PSX::GTE_RotTransPersSX2, "[PSX] GTE::RotTransPersSX2"
             );
 
             M2Hook::GetInstance().MidHook(
                 "49 0F AF D1 48 C1 FA 04 48 03 D0 48 C1 FA 0C 3B",
-                0, PSX::GTE_RotTransPersSX2P, "[PSX] GTE_RotTransPersSX2P"
+                0, PSX::GTE_RotTransPersSX2P, "[PSX] GTE::RotTransPersSX2P"
             );
 
             M2Hook::GetInstance().MidHook(
                 "89 43 14 3B C1 7E 05 89 4B 14 EB 02 8B C8 44 8B",
-                0, PSX::GPU_SetResolution, "[PSX] GPU_SetResolution"
+                0, PSX::GPU_SetResolution, "[PSX] GPU::SetResolution"
             );
 
             M2Hook::GetInstance().MidHook(
                 "44 89 74 24 28 39 75 83 0F 84 2F 06 00 00 8B FE",
-                0, PSX::GPU_SetSmoothing, "[PSX] GPU_SetSmoothing"
+                0, PSX::GPU_SetSmoothing, "[PSX] GPU::SetSmoothing"
             );
 
             // The GP0 dispatch for polygons: index the eight-entry word-count
             // table by the command's textured/quad/gouraud bits, compare with
             // the FIFO depth, and if complete `mov rcx, rbx; call polygon`.
             // Hook lands on the `mov rcx, rbx`, with rdx still the FIFO.
-            M2Hook::GetInstance().MidHook(
+            const auto polygonCommand = M2Hook::GetInstance().Find(
                 "48 C1 E8 02 4C 8D 15 ?? ?? ?? ?? 83 E0 07 42 0F B6 84 10 ?? ?? ?? ?? 44 3B C0 7C 0F 48 8B CB E8",
-                0x1C, PSX::GPU_PolygonCommand, "[PSX] GPU_PolygonCommand"
+                0x1C, "[PSX] GPU::PolygonCommand"
             );
+            if (polygonCommand)
+                M2Hook::GetInstance().MidHook(reinterpret_cast<void *>(polygonCommand),
+                    PSX::GPU_PolygonCommand, "[PSX] GPU::PolygonCommand");
+
+            auto &primitiveInit = M2Hook::GetInstance("psx_primitive_init", GetModuleHandleW(nullptr));
+            const auto reload = primitiveInit.Find(
+                "40 53 48 83 EC 20 48 8B D9 48 85 D2 0F 84 ?? ?? ?? ?? 44 8B 52 0C 45 33 C0 45 85 D2 0F 84 ?? ?? ?? ?? "
+                "4C 8B 0A 49 BB 6D 61 63 68 69 6E 65 2F",
+                0, "[PSX] Machine reload");
+            if (!reload || !primitiveInit.Hook(reinterpret_cast<void *>(reload), ReloadMachine, "[PSX] Machine reload"))
+                spdlog::debug("[MGS 1] DG_MakePrim initialization fix unavailable.");
+
+            auto &diagnostics = M2Hook::GetInstance("psx_gpu_diagnostics", GetModuleHandleW(nullptr));
+            const auto create = diagnostics.Find(
+                "48 89 5C 24 08 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 4C 8B F1 B9 98 00 00 00",
+                0, "[PSX] Machine create"
+            );
+            const auto destroy = diagnostics.Find(
+                "48 89 5C 24 08 57 48 83 EC 20 48 8B D9 BA 0A 00 00 00 48 8B 49 40 E8 ?? ?? ?? ?? 48 8B 7B 38 48 8B 47 38",
+                0, "[PSX] Machine destroy"
+            );
+            const auto reject = diagnostics.Find(
+                "45 8B C3 48 8D 15 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 7C 24 58 C7 43 20 03 00 00 00 48 83 C4 40 5B C3",
+                0, "[PSX] GPU::BadCommand"
+            );
+            auto &lifetime = M2Hook::GetInstance("psx_machine_lifetime", GetModuleHandleW(nullptr));
+            const bool lifetimeInstalled = destroy && lifetime.Hook(reinterpret_cast<void *>(destroy),
+                GPU_DiagnosticDestroyMachine, "[PSX] Machine destroy");
+            if (!lifetimeInstalled)
+            {
+                spdlog::error("[MGS 1] [Session] Freecam, 60 FPS mode and capture features are unavailable: a required game hook failed.");
+            }
+            else
+                MGS1Session::Load();
+
+            if (!lifetimeInstalled || !create || !reject
+                || !diagnostics.Hook(reinterpret_cast<void *>(create), GPU_DiagnosticCreateMachine, "[PSX] Machine create")
+                || !diagnostics.MidHook(reinterpret_cast<void *>(reject), GPU_BadCommand, "[PSX] GPU::BadCommand"))
+            {
+                diagnostics.ClearHooks();
+                spdlog::warn("[PSX] [GPU] GPU error reports unavailable: required hooks failed.");
+            }
 #endif
 
             break;
@@ -733,7 +893,7 @@ void PSX::Load()
         {
             M2Hook::GetInstance().MidHook(
                 "48 83 EC 48 F7 81 00 01 00 00 00 00 08 00 75 24",
-                0, PSX::GTE_RotTransPersSX2, "[PSX] GTE_RotTransPersSX2"
+                0, PSX::GTE_RotTransPersSX2, "[PSX] GTE::RotTransPersSX2"
             );
 
             break;

@@ -1,4 +1,4 @@
-#include "../src/m2fix/patch_range.h"
+#include "patch_range.h"
 #include <stdexcept>
 #include <iostream>
 int main() {

@@ -171,31 +171,28 @@ def _selfcheck(argv):
     import os, sys
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from workdir import GAME
+    from m2archive import rom_location
 
     images = [
-        ('Integral disc 1', GAME + '/windata/dlc/dlc_japan.bin', 0),
-        ('Integral disc 2', GAME + '/windata/dlc/dlc_japan.bin', 0x2AE54800),
-        ('Integral VR',     GAME + '/windata/dlc/dlc_japan.bin', 0x57592000),
-        ('USA disc 1',      GAME + '/windata/alldata.bin',       0xF12F8000),
-        ('USA VR',          GAME + '/windata/alldata.bin',       0xD39B7000),
+        ('Integral disc 1', 'INTEGRAL_DISC1-washed.bin'),
+        ('Integral disc 2', 'INTEGRAL_DISC2-washed.bin'),
+        ('Integral VR', 'INTEGRAL_DISC3-washed.bin'),
+        ('USA disc 1', 'MGS_US_DISC1-washed.bin'),
+        ('USA VR', 'mgs-vr-missions-ripped-washed.bin'),
     ]
     # Spread across the whole image: the volume descriptor, the low data area,
     # and deep into the payload where the stages live.
     lbas = [16, 17, 23, 24, 100, 1000, 5000, 20000, 60000, 100000, 130000, 136654]
 
     bad = 0
-    for name, path, base in images:
-        if not os.path.exists(path):
-            print('%-16s MISSING %s' % (name, path))
-            bad += 1
-            continue
-        size = os.path.getsize(path)
+    for name, rom in images:
+        path, base, size = rom_location(rom)
         with open(path, 'rb') as f:
             checked = failed = form2 = hollow = 0
             modes = set()
             for lba in lbas:
                 at = base + lba * SECTOR
-                if at + SECTOR > size:
+                if at + SECTOR > base + size:
                     continue
                 f.seek(at)
                 raw = f.read(SECTOR)
@@ -244,17 +241,18 @@ def _selfcheck(argv):
     print()
     from iso import Disc
     exes = [
-        ('Integral disc 1', GAME + '/windata/dlc/dlc_japan.bin', 0,
+        ('Integral disc 1', 'INTEGRAL_DISC1-washed.bin',
          '/MGS/SLPM_862.47;1', 'int1.exe'),
-        ('Integral disc 2', GAME + '/windata/dlc/dlc_japan.bin', 0x2AE54800,
+        ('Integral disc 2', 'INTEGRAL_DISC2-washed.bin',
          '/MGS/SLPM_862.48;1', 'int2.exe'),
-        ('Integral VR',     GAME + '/windata/dlc/dlc_japan.bin', 0x57592000,
+        ('Integral VR', 'INTEGRAL_DISC3-washed.bin',
          '/MGS/SLPM_862.49;1', 'vrint.exe'),
-        ('USA disc 1',      GAME + '/windata/alldata.bin',       0xF12F8000,
+        ('USA disc 1', 'MGS_US_DISC1-washed.bin',
          '/MGS/SLUS_005.94;1', 'us1.exe'),
     ]
     from workdir import WORK
-    for name, path, base, iso_path, exe_name in exes:
+    for name, rom, iso_path, exe_name in exes:
+        path, base, _ = rom_location(rom)
         exe_path = os.path.join(WORK, exe_name)
         if not (os.path.exists(path) and os.path.exists(exe_path)):
             print('%-16s executable check skipped (missing input)' % name)
@@ -293,8 +291,9 @@ def _selfcheck(argv):
     print()
     # A change to the payload must change the tail, or the whole exercise is
     # pointless: prove the sums actually depend on the data.
-    with open(images[0][1], 'rb') as f:
-        f.seek(16 * SECTOR)
+    path, base, _ = rom_location(images[0][1])
+    with open(path, 'rb') as f:
+        f.seek(base + 16 * SECTOR)
         raw = bytearray(f.read(SECTOR))
     before = tail(bytes(raw))
     raw[DATA] ^= 0xFF

@@ -9,7 +9,234 @@
 #include "backends/imgui_impl_dx11.h"
 #endif
 
-#include "resource.h"
+bool DX11::HookDevice(ID3D11Device *device)
+{
+    Callbacks.Start();
+    auto &hooks = M2Hook::GetInstance();
+    bool installed = true;
+#define DEVICE_HOOK(name) installed = hooks.VirtualInlineHook<0, DX11::Device::name>( \
+    device, &ID3D11Device::name, "[D3D11] ID3D11Device::" #name) && installed
+    DEVICE_HOOK(CreateBuffer);
+    DEVICE_HOOK(CreateTexture2D);
+    DEVICE_HOOK(CreateVertexShader);
+    DEVICE_HOOK(CreatePixelShader);
+    DEVICE_HOOK(CreateShaderResourceView);
+    DEVICE_HOOK(CreateRenderTargetView);
+    DEVICE_HOOK(CreateSamplerState);
+    DEVICE_HOOK(CreateDeferredContext);
+#undef DEVICE_HOOK
+    if (installed) Callbacks.DeviceCreated(device);
+    return installed;
+}
+
+template<class Context, unsigned Variant>
+bool DX11::HookContext(ID3D11DeviceContext *context, const char *label)
+{
+    auto &hooks = M2Hook::GetInstance();
+    bool installed = true;
+#define CONTEXT_HOOK(name) installed = hooks.VirtualInlineHook<Variant, Context::name>( \
+    context, &ID3D11DeviceContext::name, label) && installed
+    CONTEXT_HOOK(Map);
+    CONTEXT_HOOK(Unmap);
+    CONTEXT_HOOK(CopyResource);
+    CONTEXT_HOOK(CopySubresourceRegion);
+    CONTEXT_HOOK(UpdateSubresource);
+    CONTEXT_HOOK(ClearRenderTargetView);
+    CONTEXT_HOOK(ClearDepthStencilView);
+    CONTEXT_HOOK(Draw);
+    CONTEXT_HOOK(DrawIndexed);
+    CONTEXT_HOOK(VSSetShaderResources);
+    CONTEXT_HOOK(PSSetShaderResources);
+    CONTEXT_HOOK(VSSetSamplers);
+    CONTEXT_HOOK(PSSetSamplers);
+    CONTEXT_HOOK(RSSetViewports);
+    CONTEXT_HOOK(RSSetScissorRects);
+    CONTEXT_HOOK(VSSetShader);
+    CONTEXT_HOOK(PSSetShader);
+    CONTEXT_HOOK(IASetPrimitiveTopology);
+    CONTEXT_HOOK(IASetInputLayout);
+    CONTEXT_HOOK(IASetIndexBuffer);
+    CONTEXT_HOOK(IASetVertexBuffers);
+    CONTEXT_HOOK(OMSetRenderTargets);
+    CONTEXT_HOOK(ExecuteCommandList);
+    CONTEXT_HOOK(FinishCommandList);
+#undef CONTEXT_HOOK
+    return installed;
+}
+
+bool DX11::HookContext(ID3D11DeviceContext *context)
+{
+    Callbacks.Start();
+    const bool installed = context->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED
+        ? HookContext<Deferred, 3>(context, "[D3D11] Deferred context")
+        : HookImmediateDispatch(context, [context]<unsigned Variant>() {
+            return HookContext<Immediate, Variant>(context, "[D3D11] Immediate context");
+        });
+    if (installed) Callbacks.ContextCreated(context);
+    return installed;
+}
+
+bool DX11::HookSwapChain(IDXGISwapChain *swapChain)
+{
+    if (!swapChain) return false;
+    swapChainHooked = M2Hook::GetInstance().VirtualInlineHook<0, DX11::SwapChain::Present>(
+        swapChain, &IDXGISwapChain::Present, "[D3D11] IDXGISwapChain::Present");
+    Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain1;
+    if (SUCCEEDED(swapChain->QueryInterface(IID_PPV_ARGS(&swapChain1)))) {
+        swapChainHooked = M2Hook::GetInstance().VirtualInlineHook<1, DX11::SwapChain::Present1>(
+            swapChain1.Get(), &IDXGISwapChain1::Present1,
+            "[D3D11] IDXGISwapChain1::Present1") && swapChainHooked;
+    }
+    return swapChainHooked;
+}
+
+bool DX11::HookFactory(IDXGIFactory *factory)
+{
+    if (!factory) return false;
+    auto &hooks = M2Hook::GetInstance();
+    bool installed = hooks.VirtualTableHook(factory, "[D3D11] IDXGIFactory")
+        && hooks.VirtualHook(factory, &IDXGIFactory::CreateSwapChain,
+            DX11::Factory::CreateSwapChain, "[D3D11] IDXGIFactory::CreateSwapChain");
+    Microsoft::WRL::ComPtr<IDXGIFactory2> factory2;
+    if (SUCCEEDED(factory->QueryInterface(IID_PPV_ARGS(&factory2)))) {
+        installed = hooks.VirtualTableHook(factory2.Get(), "[D3D11] IDXGIFactory2")
+            && hooks.VirtualHook(factory2.Get(), &IDXGIFactory2::CreateSwapChainForHwnd,
+                DX11::Factory::CreateSwapChainForHwnd,
+                "[D3D11] IDXGIFactory2::CreateSwapChainForHwnd") && installed;
+    }
+    return installed;
+}
+
+HRESULT WINAPI DX11::Factory::CreateSwapChain(
+    IDXGIFactory *factory, IUnknown *device, const DXGI_SWAP_CHAIN_DESC *desc, IDXGISwapChain **swapChain)
+{
+    const auto result = M2Hook::GetInstance().VirtualInvoke<HRESULT>(
+        CreateSwapChain, factory, device, desc, swapChain);
+    if (SUCCEEDED(result) && swapChain && *swapChain && !swapChainHooked) HookSwapChain(*swapChain);
+    return result;
+}
+
+HRESULT WINAPI DX11::Factory::CreateSwapChainForHwnd(
+    IDXGIFactory2 *factory, IUnknown *device, HWND window, const DXGI_SWAP_CHAIN_DESC1 *desc,
+    const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *fullscreen, IDXGIOutput *restrictToOutput,
+    IDXGISwapChain1 **swapChain)
+{
+    const auto result = M2Hook::GetInstance().VirtualInvoke<HRESULT>(
+        CreateSwapChainForHwnd, factory, device, window, desc, fullscreen, restrictToOutput, swapChain);
+    if (SUCCEEDED(result) && swapChain && *swapChain && !swapChainHooked) HookSwapChain(*swapChain);
+    return result;
+}
+
+HRESULT WINAPI DX11::CreateDXGIFactory(const IID &riid, void **factory)
+{
+    const auto result = M2Hook::GetInstance().Invoke<HRESULT>(CreateDXGIFactory, riid, factory);
+    if (SUCCEEDED(result) && factory && *factory) {
+        Microsoft::WRL::ComPtr<IDXGIFactory> dxgi;
+        if (SUCCEEDED(static_cast<IUnknown *>(*factory)->QueryInterface(IID_PPV_ARGS(&dxgi))))
+            HookFactory(dxgi.Get());
+    }
+    return result;
+}
+
+HRESULT WINAPI DX11::CreateDXGIFactory1(const IID &riid, void **factory)
+{
+    const auto result = M2Hook::GetInstance().Invoke<HRESULT>(CreateDXGIFactory1, riid, factory);
+    if (SUCCEEDED(result) && factory && *factory) {
+        Microsoft::WRL::ComPtr<IDXGIFactory> dxgi;
+        if (SUCCEEDED(static_cast<IUnknown *>(*factory)->QueryInterface(IID_PPV_ARGS(&dxgi))))
+            HookFactory(dxgi.Get());
+    }
+    return result;
+}
+
+HRESULT WINAPI DX11::CreateDXGIFactory2(UINT flags, const IID &riid, void **factory)
+{
+    const auto result = M2Hook::GetInstance().Invoke<HRESULT>(CreateDXGIFactory2, flags, riid, factory);
+    if (SUCCEEDED(result) && factory && *factory) {
+        Microsoft::WRL::ComPtr<IDXGIFactory> dxgi;
+        if (SUCCEEDED(static_cast<IUnknown *>(*factory)->QueryInterface(IID_PPV_ARGS(&dxgi))))
+            HookFactory(dxgi.Get());
+    }
+    return result;
+}
+
+HRESULT WINAPI DX11::Device::CreateBuffer(ID3D11Device *device, const D3D11_BUFFER_DESC *desc,
+    const D3D11_SUBRESOURCE_DATA *data, ID3D11Buffer **buffer)
+{
+    return GetInstance().CreateBuffer(CreateBuffer, device, desc, data, buffer);
+}
+
+HRESULT WINAPI DX11::CreateBuffer(
+    HRESULT (WINAPI *function)(ID3D11Device *, const D3D11_BUFFER_DESC *, const D3D11_SUBRESOURCE_DATA *, ID3D11Buffer **),
+    ID3D11Device *device, const D3D11_BUFFER_DESC *desc, const D3D11_SUBRESOURCE_DATA *data, ID3D11Buffer **buffer)
+{
+    const auto result = M2Hook::GetInstance().VirtualInvoke<HRESULT>(function, device, desc, data, buffer);
+    if (!overlayRendering && SUCCEEDED(result) && buffer && *buffer)
+        Callbacks.BufferCreated(desc, data, *buffer);
+    return result;
+}
+
+HRESULT WINAPI DX11::Immediate::Map(ID3D11DeviceContext *context, ID3D11Resource *resource,
+    UINT subresource, D3D11_MAP type, UINT flags, D3D11_MAPPED_SUBRESOURCE *mapped)
+{
+    return GetInstance().Map(Map, context, resource, subresource, type, flags, mapped);
+}
+
+HRESULT WINAPI DX11::Deferred::Map(ID3D11DeviceContext *context, ID3D11Resource *resource,
+    UINT subresource, D3D11_MAP type, UINT flags, D3D11_MAPPED_SUBRESOURCE *mapped)
+{
+    return GetInstance().Map(Map, context, resource, subresource, type, flags, mapped);
+}
+
+HRESULT WINAPI DX11::Map(
+    HRESULT (WINAPI *function)(ID3D11DeviceContext *, ID3D11Resource *, UINT, D3D11_MAP, UINT, D3D11_MAPPED_SUBRESOURCE *),
+    ID3D11DeviceContext *context, ID3D11Resource *resource, UINT subresource, D3D11_MAP type,
+    UINT flags, D3D11_MAPPED_SUBRESOURCE *mapped)
+{
+    const auto result = M2Hook::GetInstance().VirtualInvoke<HRESULT>(
+        function, context, resource, subresource, type, flags, mapped);
+    if (!overlayRendering && SUCCEEDED(result) && mapped && mapped->pData)
+        Callbacks.Mapped(context, resource, subresource, type, mapped);
+    return result;
+}
+
+void WINAPI DX11::Immediate::Unmap(ID3D11DeviceContext *context, ID3D11Resource *resource, UINT subresource)
+{
+    GetInstance().Unmap(Unmap, context, resource, subresource);
+}
+
+void WINAPI DX11::Deferred::Unmap(ID3D11DeviceContext *context, ID3D11Resource *resource, UINT subresource)
+{
+    GetInstance().Unmap(Unmap, context, resource, subresource);
+}
+
+void WINAPI DX11::Unmap(void (WINAPI *function)(ID3D11DeviceContext *, ID3D11Resource *, UINT),
+    ID3D11DeviceContext *context, ID3D11Resource *resource, UINT subresource)
+{
+    if (!overlayRendering) Callbacks.Unmapping(context, resource, subresource);
+    M2Hook::GetInstance().VirtualInvoke<void>(function, context, resource, subresource);
+    if (!overlayRendering) Callbacks.Unmapped(context, resource, subresource);
+}
+
+void WINAPI DX11::Immediate::CopyResource(ID3D11DeviceContext *context,
+    ID3D11Resource *destination, ID3D11Resource *source)
+{
+    GetInstance().CopyResource(CopyResource, context, destination, source);
+}
+
+void WINAPI DX11::Deferred::CopyResource(ID3D11DeviceContext *context,
+    ID3D11Resource *destination, ID3D11Resource *source)
+{
+    GetInstance().CopyResource(CopyResource, context, destination, source);
+}
+
+void WINAPI DX11::CopyResource(
+    void (WINAPI *function)(ID3D11DeviceContext *, ID3D11Resource *, ID3D11Resource *),
+    ID3D11DeviceContext *context, ID3D11Resource *destination, ID3D11Resource *source)
+{
+    M2Hook::GetInstance().VirtualInvoke<void>(function, context, destination, source);
+    if (!overlayRendering) Callbacks.Copied(context, {destination, source, true});
+}
 
 HRESULT WINAPI DX11::Device::CreateTexture2D(
     ID3D11Device           *pDevice,
@@ -45,104 +272,8 @@ HRESULT WINAPI DX11::CreateTexture2D(
         pInitialData,
         ppTexture2D
     );
-
-    int gw_width  = 0, gw_height  = 0;
-    int fb_width  = 0, fb_height  = 0;
-    int img_width = 0, img_height = 0;
-    M2Fix::GameInstance().GWRenderGeometry(
-        gw_width,  gw_height,
-        fb_width,  fb_height,
-        img_width, img_height
-    );
-
-    ID3D11Texture2D *pTexture2D = *ppTexture2D;
-
-    if (pDesc->Height == M2Config::iInternalHeight &&
-        pDesc->Format == DXGI_FORMAT_R8G8B8A8_UNORM &&
-        pDesc->Usage  == D3D11_USAGE_DEFAULT &&
-        M2Config::iInternalHeight < fb_height &&
-        !upscalerDisabled)
-    {
-        texVram.push_back(pTexture2D);
-        if (M2Config::iRendererLevel >= 1) {
-            spdlog::info("[D3D11] ID3D11Device::CreateTexture2D({}, {}, {}) -> {}",
-                pDesc->Width,
-                pDesc->Height,
-                static_cast<UINT>(pDesc->Format),
-                fmt::ptr(pTexture2D)
-            );
-        }
-
-        pDesc->Width  = fb_width;
-        pDesc->Height = fb_height;
-        pDesc->BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-        HRESULT res = M2Hook::GetInstance().VirtualInvoke<HRESULT>(
-            pFunction,
-            pDevice,
-            pDesc,
-            pInitialData,
-            &pTexture2D
-        );
-        texVramRemastered.push_back(pTexture2D);
-        descVramRemastered = *pDesc;
-        if (M2Config::iRendererLevel >= 1) {
-            spdlog::info("[D3D11] ID3D11Device::CreateTexture2D({}, {}, {}) -> {}",
-                pDesc->Width,
-                pDesc->Height,
-                static_cast<UINT>(pDesc->Format),
-                fmt::ptr(pTexture2D)
-            );
-        }
-    }
-    else if (pDesc->Width  == gw_width &&
-             pDesc->Height == gw_height &&
-             pDesc->Format == DXGI_FORMAT_R8G8B8A8_UNORM &&
-             pDesc->Usage  == D3D11_USAGE_DEFAULT &&
-             M2Config::iInternalHeight > fb_height &&
-             !upscalerDisabled)
-    {
-        texVram.push_back(pTexture2D);
-        if (M2Config::iRendererLevel >= 1) {
-            spdlog::info("[D3D11] ID3D11Device::CreateTexture2D({}, {}, {}) -> {}",
-                pDesc->Width,
-                pDesc->Height,
-                static_cast<UINT>(pDesc->Format),
-                fmt::ptr(pTexture2D)
-            );
-        }
-
-        pDesc->Width  = (M2Config::iInternalHeight * pDesc->Width)  / fb_height;
-        pDesc->Height = (M2Config::iInternalHeight * pDesc->Height) / fb_height;
-        pDesc->BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-        HRESULT res = M2Hook::GetInstance().VirtualInvoke<HRESULT>(
-            pFunction,
-            pDevice,
-            pDesc,
-            pInitialData,
-            &pTexture2D
-        );
-        texVramRemastered.push_back(pTexture2D);
-        descVramRemastered = *pDesc;
-        if (M2Config::iRendererLevel >= 1) {
-            spdlog::info("[D3D11] ID3D11Device::CreateTexture2D({}, {}, {}) -> {}",
-                pDesc->Width,
-                pDesc->Height,
-                static_cast<UINT>(pDesc->Format),
-                fmt::ptr(pTexture2D)
-            );
-        }
-    }
-    else {
-        if (M2Config::iRendererLevel >= 3) {
-            spdlog::info("[D3D11] ID3D11Device::CreateTexture2D({}, {}, {}) -> {}",
-                pDesc->Width,
-                pDesc->Height,
-                static_cast<UINT>(pDesc->Format),
-                fmt::ptr(pTexture2D)
-            );
-        }
-    }
-
+    if (FAILED(res) || !ppTexture2D || !*ppTexture2D) return res;
+    Callbacks.Texture2DCreated(pDevice, pDesc, pInitialData, *ppTexture2D);
     return res;
 }
 
@@ -186,6 +317,8 @@ HRESULT WINAPI DX11::CreateVertexShader(
         ppVertexShader
     );
 
+    if (FAILED(res) || !ppVertexShader || !*ppVertexShader) return res;
+    Callbacks.VertexShaderCreated(pDevice, pShaderBytecode, BytecodeLength, pClassLinkage, *ppVertexShader);
     ID3D11VertexShader *pVertexShader = *ppVertexShader;
     if (M2Config::iRendererLevel >= 3) {
         spdlog::info("[D3D11] ID3D11Device::CreateVertexShader({}, {}) -> {}",
@@ -238,6 +371,8 @@ HRESULT WINAPI DX11::CreatePixelShader(
         ppPixelShader
     );
 
+    if (FAILED(res) || !ppPixelShader || !*ppPixelShader) return res;
+    Callbacks.PixelShaderCreated(pDevice, pShaderBytecode, BytecodeLength, pClassLinkage, *ppPixelShader);
     ID3D11PixelShader *pPixelShader = *ppPixelShader;
     if (M2Config::iRendererLevel >= 3) {
         spdlog::info("[D3D11] ID3D11Device::CreatePixelShader({}, {}) -> {}",
@@ -328,19 +463,8 @@ void WINAPI DX11::UpdateSubresource(
         SrcDepthPitch
     );
 
-    D3D11_RESOURCE_DIMENSION Type = D3D11_RESOURCE_DIMENSION_UNKNOWN;
-    pDstResource->GetType(&Type);
-
-    if (Type == D3D11_RESOURCE_DIMENSION_BUFFER)
-    {
-        ID3D11Buffer *pDstBuffer = static_cast<ID3D11Buffer *>(pDstResource);
-        if (pDstBuffer) {
-            D3D11_BUFFER_DESC desc = {};
-            pDstBuffer->GetDesc(&desc);
-            unsigned char *_pSrcData = static_cast<unsigned char *>(pSrcData);
-            Buffers[pDstBuffer] = { _pSrcData, _pSrcData + desc.ByteWidth };
-        }
-    }
+    if (!overlayRendering)
+        Callbacks.Updated(pContext, pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch);
 }
 
 void WINAPI DX11::Immediate::CopySubresourceRegion(
@@ -415,67 +539,7 @@ void WINAPI DX11::CopySubresourceRegion(
     UINT                SrcSubresource,
     D3D11_BOX           *pSrcBox
 ) {
-    int gw_width  = 0, gw_height  = 0;
-    int fb_width  = 0, fb_height  = 0;
-    int img_width = 0, img_height = 0;
-    M2Fix::GameInstance().GWRenderGeometry(
-        gw_width,  gw_height,
-        fb_width,  fb_height,
-        img_width, img_height
-    );
-
-    auto src = std::find(texVram.begin(), texVram.end(), pSrcResource);
-    auto dst = std::find(texVram.begin(), texVram.end(), pDstResource);
-    if (src != texVram.end() && M2Config::iInternalHeight < fb_height && !upscalerDisabled) {
-        pSrcResource = texVramRemastered[src - texVram.begin()];
-        if (M2Config::iRendererLevel >= 2) {
-            spdlog::info("[D3D11] ID3D11DeviceContext::CopySubresourceRegion({}, {}, {}, {}, {}) # {}",
-                fmt::ptr(pDstResource),
-                fmt::ptr(pSrcResource),
-                DstX,
-                pSrcBox->right,
-                pSrcBox->bottom,
-                src - texVram.begin()
-            );
-        }
-    }
-    else if (dst != texVram.end() && M2Config::iInternalHeight > fb_height && !upscalerDisabled) {
-        pDstResource = texVramRemastered[dst - texVram.begin()];
-        UINT width  = (descVramRemastered.Width  * img_width)  / gw_width;
-        UINT height = (descVramRemastered.Height * img_height) / gw_height;
-        if (M2Config::iRendererLevel >= 2) {
-            spdlog::info("[D3D11] ID3D11DeviceContext::CopySubresourceRegion({}, {}, {}, {}, {}) # {} -> {} {} {}",
-                fmt::ptr(pDstResource),
-                fmt::ptr(pSrcResource),
-                DstX,
-                pSrcBox->right,
-                pSrcBox->bottom,
-                dst - texVram.begin(),
-                DstX ? width : 0,
-                width,
-                height
-            );
-        }
-        DstX = DstX ? width : 0;
-        pSrcBox->right  = width;
-        pSrcBox->bottom = height;
-    } else {
-        if (M2Config::iRendererLevel >= 3) {
-            spdlog::info("[D3D11] ID3D11DeviceContext::CopySubresourceRegion({}, {}, {}, {}, {})",
-                fmt::ptr(pDstResource),
-                fmt::ptr(pSrcResource),
-                DstX,
-                pSrcBox->right,
-                pSrcBox->bottom
-            );
-        }
-    }
-
-    if (M2Config::iInternalHeight < fb_height) {
-        Upscale(pContext);
-    }
-
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         pDstResource,
@@ -487,6 +551,9 @@ void WINAPI DX11::CopySubresourceRegion(
         SrcSubresource,
         pSrcBox
     );
+    if (!overlayRendering)
+        Callbacks.Copied(pContext, {
+            pDstResource, pSrcResource, false, DstSubresource, DstX, DstY, DstZ, SrcSubresource, pSrcBox});
 }
 
 HRESULT WINAPI DX11::Device::CreateRenderTargetView(
@@ -524,6 +591,8 @@ HRESULT WINAPI DX11::CreateRenderTargetView(
         ppRTView
     );
 
+    if (FAILED(res) || !ppRTView || !*ppRTView) return res;
+    Callbacks.RenderTargetViewCreated(pDevice, pResource, pDesc, *ppRTView);
     ID3D11RenderTargetView *pRTView = *ppRTView;
     if (M2Config::iRendererLevel >= 2) {
         spdlog::info("[D3D11] ID3D11Device::CreateRenderTargetView({}, {}) -> {}",
@@ -571,60 +640,14 @@ HRESULT WINAPI DX11::CreateShaderResourceView(
         ppSRView
     );
 
-    auto it = std::find(texVram.begin(), texVram.end(), pResource);
-    if (it != texVram.end() && !upscalerDisabled) {
-        ID3D11ShaderResourceView *pSRView = *ppSRView;
-
-        srvVram[texVram[it - texVram.begin()]] = pSRView;
-        if (M2Config::iRendererLevel >= 1) {
-            spdlog::info("[D3D11] ID3D11Device::CreateShaderResourceView({}, {}) -> {}",
-                fmt::ptr(pResource),
-                fmt::ptr(pDesc),
-                fmt::ptr(pSRView)
-            );
-        }
-
-        pResource = texVramRemastered[it - texVram.begin()];
-
-        ID3D11RenderTargetView *pRTView = nullptr;
-        res = Device->CreateRenderTargetView(pResource, nullptr, &pRTView);
-
-        rtvVramRemastered[pSRView] = pRTView;
-        if (M2Config::iRendererLevel >= 1) {
-            spdlog::info("[D3D11] ID3D11Device::CreateShaderResourceView({}) -> {}",
-                fmt::ptr(pResource),
-                fmt::ptr(pRTView)
-            );
-        }
-
-        ID3D11ShaderResourceView *_pSRView = pSRView;
-        res = M2Hook::GetInstance().VirtualInvoke<HRESULT>(
-            pFunction,
-            pDevice,
-            pResource,
-            nullptr,
-            &pSRView
+    if (FAILED(res) || !ppSRView || !*ppSRView) return res;
+    Callbacks.ShaderResourceViewCreated(pDevice, pResource, pDesc, *ppSRView);
+    if (M2Config::iRendererLevel >= 3) {
+        spdlog::info("[D3D11] ID3D11Device::CreateShaderResourceView({}, {}) -> {}",
+            fmt::ptr(pResource),
+            fmt::ptr(pDesc),
+            fmt::ptr(*ppSRView)
         );
-
-        _pSRView->AddRef();
-
-        srvVramRemastered[_pSRView] = pSRView;
-        if (M2Config::iRendererLevel >= 1) {
-            spdlog::info("[D3D11] ID3D11Device::CreateShaderResourceView({}, {}) -> {}",
-                fmt::ptr(pResource),
-                fmt::ptr(pDesc),
-                fmt::ptr(pSRView)
-            );
-        }
-    }  else {
-        ID3D11ShaderResourceView *pSRView = *ppSRView;
-        if (M2Config::iRendererLevel >= 3) {
-            spdlog::info("[D3D11] ID3D11Device::CreateShaderResourceView({}, {}) -> {}",
-                fmt::ptr(pResource),
-                fmt::ptr(pDesc),
-                fmt::ptr(pSRView)
-            );
-        }
     }
 
     return res;
@@ -660,6 +683,8 @@ HRESULT WINAPI DX11::CreateSamplerState(
         ppSamplerState
     );
 
+    if (FAILED(res) || !ppSamplerState || !*ppSamplerState) return res;
+    Callbacks.SamplerStateCreated(pDevice, pSamplerDesc, *ppSamplerState);
     ID3D11SamplerState *pSamplerState = *ppSamplerState;
     if (M2Config::iRendererLevel >= 2) {
         spdlog::info("[D3D11] ID3D11Device::CreateSamplerState({}) -> {}",
@@ -730,13 +755,14 @@ void WINAPI DX11::VSSetShaderResources(
         }
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         StartSlot,
         NumViews,
         ppShaderResourceViews
     );
+    Callbacks.VSShaderResourcesSet(pContext, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 void WINAPI DX11::Immediate::PSSetShaderResources(
@@ -781,12 +807,6 @@ void WINAPI DX11::PSSetShaderResources(
     UINT                     NumViews,
     ID3D11ShaderResourceView **ppShaderResourceViews
 ) {
-    for (UINT View = 0; View < NumViews; ++View) {
-        if (srvVramRemastered.count(ppShaderResourceViews[View]) && !upscalerDisabled) {
-            ppShaderResourceViews[View] = srvVramRemastered[ppShaderResourceViews[View]];
-        }
-    }
-
     if (M2Config::iRendererLevel >= 3) {
         if (NumViews > 4) {
             spdlog::info("[D3D11] ID3D11DeviceContext::PSSetShaderResources({}, {})",
@@ -804,13 +824,14 @@ void WINAPI DX11::PSSetShaderResources(
         }
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         StartSlot,
         NumViews,
         ppShaderResourceViews
     );
+    Callbacks.PSShaderResourcesSet(pContext, StartSlot, NumViews, ppShaderResourceViews);
 }
 
 void WINAPI DX11::Immediate::VSSetSamplers(
@@ -865,13 +886,14 @@ void WINAPI DX11::VSSetSamplers(
         }
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         StartSlot,
         NumSamplers,
         ppSamplers
     );
+    Callbacks.VSSamplersSet(pContext, StartSlot, NumSamplers, ppSamplers);
 }
 
 void WINAPI DX11::Immediate::PSSetSamplers(
@@ -926,13 +948,14 @@ void WINAPI DX11::PSSetSamplers(
         }
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         StartSlot,
         NumSamplers,
         ppSamplers
     );
+    Callbacks.PSSamplersSet(pContext, StartSlot, NumSamplers, ppSamplers);
 }
 
 void WINAPI DX11::Immediate::RSSetViewports(
@@ -984,12 +1007,13 @@ void WINAPI DX11::RSSetViewports(
         }
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         NumViewports,
         pViewports
     );
+    Callbacks.ViewportsSet(pContext, NumViewports, pViewports);
 }
 
 void WINAPI DX11::Immediate::RSSetScissorRects(
@@ -1041,12 +1065,13 @@ void WINAPI DX11::RSSetScissorRects(
         }
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         NumRects,
         pRects
     );
+    Callbacks.ScissorRectsSet(pContext, NumRects, pRects);
 }
 
 void WINAPI DX11::Immediate::ClearRenderTargetView(
@@ -1095,6 +1120,7 @@ void WINAPI DX11::ClearRenderTargetView(
         );
     }
 
+    if (!overlayRendering) Callbacks.Clearing(pContext, pRenderTargetView, ColorRGBA);
     return M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
@@ -1129,166 +1155,6 @@ void WINAPI DX11::Deferred::Draw(
     );
 }
 
-void DX11::Queue(ID3D11DeviceContext *pContext, std::deque<State> & states, UINT VertexCount, UINT StartVertexLocation)
-{
-    State state = {};
-    UINT num = 0;
-    pContext->IAGetPrimitiveTopology(&state.PrimitiveTopology);
-    pContext->IAGetIndexBuffer(&state.IndexBuffer, &state.IndexBufferFormat, &state.IndexBufferOffset);
-    pContext->IAGetInputLayout(&state.InputLayout);
-
-    state.VertexBuffers.resize(16);
-    state.VertexStrides.resize(16);
-    state.VertexOffsets.resize(16);
-    pContext->IAGetVertexBuffers(
-        0,
-        16,
-        state.VertexBuffers.data(),
-        state.VertexStrides.data(),
-        state.VertexOffsets.data()
-    );
-
-    pContext->RSGetViewports(&num, nullptr);
-    state.Viewports.resize(num);
-    pContext->RSGetViewports(&num, state.Viewports.data());
-    pContext->RSGetScissorRects(&num, nullptr);
-    state.ScissorRects.resize(num);
-    pContext->RSGetScissorRects(&num, state.ScissorRects.data());
-
-    pContext->VSGetShader(&state.VertexShader, nullptr, nullptr);
-    pContext->PSGetShader(&state.PixelShader,  nullptr, nullptr);
-
-    state.VertexSamplers.resize(16);
-    state.PixelSamplers.resize(16);
-    pContext->VSGetSamplers(0, 16, state.VertexSamplers.data());
-    pContext->PSGetSamplers(0, 16, state.PixelSamplers.data());
-
-    state.VertexShaderResources.resize(16);
-    state.PixelShaderResources.resize(16);
-    pContext->VSGetShaderResources(0, 16, state.VertexShaderResources.data());
-    pContext->PSGetShaderResources(0, 16, state.PixelShaderResources.data());
-
-    state.VertexConstantBuffers.resize(4);
-    state.PixelConstantBuffers.resize(4);
-    pContext->VSGetConstantBuffers(0, 4, state.VertexConstantBuffers.data());
-    pContext->PSGetConstantBuffers(0, 4, state.PixelConstantBuffers.data());
-
-    for (auto * VertexConstantBuffer : state.VertexConstantBuffers) {
-        if (!VertexConstantBuffer) continue;
-        if (!Buffers.contains(VertexConstantBuffer)) continue;
-        state.VertexConstantArchives[VertexConstantBuffer] = Buffers[VertexConstantBuffer];
-    }
-
-    for (auto * PixelConstantBuffer : state.PixelConstantBuffers) {
-        if (!PixelConstantBuffer) continue;
-        if (!Buffers.contains(PixelConstantBuffer)) continue;
-        state.PixelConstantArchives[PixelConstantBuffer] = Buffers[PixelConstantBuffer];
-    }
-
-    pContext->RSGetState(&state.RasterizerState);
-
-    pContext->OMGetDepthStencilState(&state.DepthStencilState, &state.DepthStencilRef);
-    pContext->OMGetBlendState(&state.BlendState, state.BlendFactor, &state.BlendSampleMask);
-
-    state.RenderTargetViews.resize(4);
-    pContext->OMGetRenderTargets(4, state.RenderTargetViews.data(), &state.DepthStencilView);
-
-    state.VertexCount = VertexCount;
-    state.StartVertexLocation = StartVertexLocation;
-
-    states.push_back(state);
-}
-
-void DX11::Serve(ID3D11DeviceContext *pContext, std::deque<State> & states)
-{
-    while (!states.empty())
-    {
-        auto state = states.front();
-
-        pContext->OMSetDepthStencilState(state.DepthStencilState, state.DepthStencilRef);
-        pContext->OMSetBlendState(state.BlendState, state.BlendFactor, state.BlendSampleMask);
-        if (!state.RenderTargetViews.empty()) {
-            pContext->OMSetRenderTargets(state.RenderTargetViews.size(), state.RenderTargetViews.data(), state.DepthStencilView);
-            for (auto * RenderTargetView : state.RenderTargetViews) {
-                if (!state.ClearRenderTargetViews[RenderTargetView]) continue;
-                pContext->ClearRenderTargetView(RenderTargetView, state.ColorRenderTargetViews[RenderTargetView]);
-            }
-        }
-
-        pContext->RSSetState(state.RasterizerState);
-        pContext->RSSetViewports(state.Viewports.size(), state.Viewports.data());
-        pContext->RSSetScissorRects(state.ScissorRects.size(), state.ScissorRects.data());
-
-        pContext->IASetInputLayout(state.InputLayout);
-        pContext->IASetPrimitiveTopology(state.PrimitiveTopology);
-        pContext->IASetVertexBuffers(0, state.VertexBuffers.size(), state.VertexBuffers.data(), state.VertexStrides.data(), state.VertexOffsets.data());
-        pContext->IASetIndexBuffer(state.IndexBuffer, state.IndexBufferFormat, state.IndexBufferOffset);
-
-        for (auto * VertexConstantBuffer : state.VertexConstantBuffers) {
-            if (!VertexConstantBuffer) continue;
-            auto & Buffer = state.VertexConstantArchives[VertexConstantBuffer];
-            if (Buffer.empty()) continue;
-            pContext->UpdateSubresource(VertexConstantBuffer, 0, nullptr, Buffer.data(), 0, 0);
-        }
-
-        for (auto * PixelConstantBuffer : state.PixelConstantBuffers) {
-            if (!PixelConstantBuffer) continue;
-            auto & Buffer = state.PixelConstantArchives[PixelConstantBuffer];
-            if (Buffer.empty()) continue;
-            pContext->UpdateSubresource(PixelConstantBuffer, 0, nullptr, Buffer.data(), 0, 0);
-        }
-
-        pContext->VSSetShader(state.VertexShader, nullptr, 0);
-        pContext->VSSetConstantBuffers(0, state.VertexConstantBuffers.size(), state.VertexConstantBuffers.data());
-        pContext->VSSetSamplers(0, state.VertexSamplers.size(), state.VertexSamplers.data());
-        pContext->VSSetShaderResources(0, state.VertexShaderResources.size(), state.VertexShaderResources.data());
-
-        pContext->PSSetShader(state.PixelShader, nullptr, 0);
-        pContext->PSSetConstantBuffers(0, state.PixelConstantBuffers.size(), state.PixelConstantBuffers.data());
-        pContext->PSSetSamplers(0, state.PixelSamplers.size(), state.PixelSamplers.data());
-        pContext->PSSetShaderResources(0, state.PixelShaderResources.size(), state.PixelShaderResources.data());
-
-        if (state.VertexCount != 0) {
-            pContext->Draw(state.VertexCount, state.StartVertexLocation);
-        }
-
-        if (state.IndexBuffer) state.IndexBuffer->Release();
-        for (auto * VertexBuffer : state.VertexBuffers) {
-            if (VertexBuffer) VertexBuffer->Release();
-        }
-        if (state.InputLayout) state.InputLayout->Release();
-        if (state.VertexShader) state.VertexShader->Release();
-        if (state.PixelShader) state.PixelShader->Release();
-        for (auto * VertexSampler : state.VertexSamplers) {
-            if (VertexSampler) VertexSampler->Release();
-        }
-        for (auto * PixelSampler : state.PixelSamplers) {
-            if (PixelSampler) PixelSampler->Release();
-        }
-        for (auto * VertexShaderResource : state.VertexShaderResources) {
-            if (VertexShaderResource) VertexShaderResource->Release();
-        }
-        for (auto * PixelShaderResource : state.PixelShaderResources) {
-            if (PixelShaderResource) PixelShaderResource->Release();
-        }
-        for (auto * VertexConstantBuffer : state.VertexConstantBuffers) {
-            if (VertexConstantBuffer) VertexConstantBuffer->Release();
-        }
-        for (auto * PixelConstantBuffer : state.PixelConstantBuffers) {
-            if (PixelConstantBuffer) PixelConstantBuffer->Release();
-        }
-        if (state.RasterizerState) state.RasterizerState->Release();
-        if (state.DepthStencilState) state.DepthStencilState->Release();
-        if (state.BlendState) state.BlendState->Release();
-        for (auto * RenderTargetView : state.RenderTargetViews) {
-            if (RenderTargetView) RenderTargetView->Release();
-        }
-        if (state.DepthStencilView) state.DepthStencilView->Release();
-
-        states.pop_front();
-    }
-}
-
 void WINAPI DX11::Draw(
     void (WINAPI *pFunction)(
         ID3D11DeviceContext *pContext,
@@ -1299,19 +1165,22 @@ void WINAPI DX11::Draw(
     UINT                VertexCount,
     UINT                StartVertexLocation
 ) {
-    if (M2Config::iRendererLevel >= 2) {
-        spdlog::info("[D3D11] ID3D11DeviceContext::Draw({}, {})",
+    const bool handled = !overlayRendering
+        && Callbacks.Draw(pContext, VertexCount, StartVertexLocation);
+    if (!handled) {
+        if (M2Config::iRendererLevel >= 2) {
+            spdlog::info("[D3D11] ID3D11DeviceContext::Draw({}, {})",
+                VertexCount,
+                StartVertexLocation
+            );
+        }
+        M2Hook::GetInstance().VirtualInvoke<void>(
+            pFunction,
+            pContext,
             VertexCount,
             StartVertexLocation
         );
     }
-
-    M2Hook::GetInstance().VirtualInvoke<void>(
-        pFunction,
-        pContext,
-        VertexCount,
-        StartVertexLocation
-    );
 }
 
 void WINAPI DX11::Immediate::VSSetShader(
@@ -1362,13 +1231,14 @@ void WINAPI DX11::VSSetShader(
         );
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         pVertexShader,
         ppClassInstances,
         NumClassInstances
     );
+    Callbacks.VertexShaderSet(pContext, pVertexShader, ppClassInstances, NumClassInstances);
 }
 
 void WINAPI DX11::Immediate::PSSetShader(
@@ -1419,13 +1289,14 @@ void WINAPI DX11::PSSetShader(
         );
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         pPixelShader,
         ppClassInstances,
         NumClassInstances
     );
+    Callbacks.PixelShaderSet(pContext, pPixelShader, ppClassInstances, NumClassInstances);
 }
 
 void WINAPI DX11::Immediate::IASetPrimitiveTopology(
@@ -1464,11 +1335,12 @@ void WINAPI DX11::IASetPrimitiveTopology(
         );
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         Topology
     );
+    Callbacks.PrimitiveTopologySet(pContext, Topology);
 }
 
 void WINAPI DX11::Immediate::IASetInputLayout(
@@ -1507,11 +1379,12 @@ void WINAPI DX11::IASetInputLayout(
         );
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         pInputLayout
     );
+    Callbacks.InputLayoutSet(pContext, pInputLayout);
 }
 
 void WINAPI DX11::Immediate::IASetIndexBuffer(
@@ -1564,13 +1437,14 @@ void WINAPI DX11::IASetIndexBuffer(
         );
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         pIndexBuffer,
         Format,
         Offset
     );
+    Callbacks.IndexBufferSet(pContext, pIndexBuffer, Format, Offset);
 }
 
 void WINAPI DX11::Immediate::IASetVertexBuffers(
@@ -1637,7 +1511,7 @@ void WINAPI DX11::IASetVertexBuffers(
         );
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         StartSlot,
@@ -1646,6 +1520,7 @@ void WINAPI DX11::IASetVertexBuffers(
         pStrides,
         pOffsets
     );
+    Callbacks.VertexBuffersSet(pContext, StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
 }
 
 void WINAPI DX11::Immediate::OMSetRenderTargets(
@@ -1701,136 +1576,14 @@ void WINAPI DX11::OMSetRenderTargets(
         }
     }
 
-    return M2Hook::GetInstance().VirtualInvoke<void>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         NumViews,
         ppRenderTargetViews,
         pDepthStencilView
     );
-}
-
-void DX11::Upscale(ID3D11DeviceContext *pContext)
-{
-#if 0 //old mgs1 upscaler code
-    if (!pContext && M2Config::bInternalEnabled) {
-        upscalerDisabled = false;
-
-        HRESULT res = S_OK;
-
-        auto upscalerVertexSource = reinterpret_cast<const char *>(
-                M2Hook::GetInstance(".").ModuleResource(IDR_HLSL1, "HLSL")
-        );
-        ID3DBlob *upscalerVertexError = nullptr;
-        res = DX11::D3DCompile(
-            upscalerVertexSource,
-            strlen(upscalerVertexSource),
-            std::format("{}::VertexUpscaler", M2Fix::FixName()).c_str(),
-            nullptr,
-            nullptr,
-            "main",
-            "vs_4_0",
-            M2Config::bDebuggerEnabled ? (D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION) : 0,
-            0,
-            &upscalerVertexBlob,
-            &upscalerVertexError
-        );
-        if (res != S_OK) {
-            char *upscalerVertexString =
-                reinterpret_cast<char *>(upscalerVertexError->GetBufferPointer());
-            upscalerVertexString[strcspn(upscalerVertexString, "\r\n")] = 0;
-            spdlog::warn("[D3D11] {}::VertexUpscaler shader compilation failed: {} {}.",
-                M2Fix::FixName(),
-                res,
-                upscalerVertexString
-            );
-            return;
-        } else {
-            spdlog::info("[D3D11] {}::VertexUpscaler shader compilation succeeded.", M2Fix::FixName());
-        }
-
-        auto upscalerPixelSource = reinterpret_cast<const char *>(
-            M2Hook::GetInstance(".").ModuleResource(IDR_HLSL2, "HLSL")
-        );
-        ID3DBlob *upscalerPixelError = nullptr;
-        res = DX11::D3DCompile(
-            upscalerPixelSource,
-            strlen(upscalerPixelSource),
-            std::format("{}::PixelUpscaler", M2Fix::FixName()).c_str(),
-            nullptr,
-            nullptr,
-            "main",
-            "ps_4_0",
-            M2Config::bDebuggerEnabled ? (D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION) : 0,
-            0,
-            &upscalerPixelBlob,
-            &upscalerPixelError
-        );
-        if (res != S_OK) {
-            char *upscalerPixelString =
-                reinterpret_cast<char *>(upscalerPixelError->GetBufferPointer());
-            upscalerPixelString[strcspn(upscalerPixelString, "\r\n")] = 0;
-            spdlog::warn("[D3D11] {}::PixelUpscaler shader compilation failed: {} {}.",
-                M2Fix::FixName(),
-                res,
-                upscalerPixelString
-            );
-            return;
-        } else {
-            spdlog::info("[D3D11] {}::PixelUpscaler shader compilation succeeded.", M2Fix::FixName());
-        }
-
-        return;
-    }
-
-    if (upscalerDisabled) return;
-
-    for (auto [texVram, srcSRV] : srvVram) {
-        ID3D11RenderTargetView *dstRTV = rtvVramRemastered[srcSRV];
-
-        State state = {};
-        Queue(pContext, upscalerDraws);
-
-        if (!M2Fix::GameInstance().GWBlank()) {
-            D3D11_VIEWPORT viewport = {};
-            viewport.Width    = static_cast<FLOAT>(descVramRemastered.Width);
-            viewport.Height   = static_cast<FLOAT>(descVramRemastered.Height);
-            viewport.MaxDepth = 1.0f;
-            state.Viewports.push_back(viewport);
-
-            D3D11_RECT scissor = {};
-            scissor.right  = static_cast<LONG>(descVramRemastered.Width);
-            scissor.bottom = static_cast<LONG>(descVramRemastered.Height);
-            state.ScissorRects.push_back(scissor);
-
-            upscalerVertexShader->AddRef();
-            state.VertexShader = upscalerVertexShader;
-
-            upscalerPixelShader->AddRef();
-            state.PixelShader = upscalerPixelShader;
-
-            upscalerSampler->AddRef();
-            state.PixelSamplers.push_back(upscalerSampler);
-
-            srcSRV->AddRef();
-            state.PixelShaderResources.push_back(srcSRV);
-
-            state.PrimitiveTopology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
-            state.BlendSampleMask = UINT32_MAX;
-            state.VertexCount = 3;
-        }
-
-        dstRTV->AddRef();
-        state.RenderTargetViews.push_back(dstRTV);
-        state.ClearRenderTargetViews[dstRTV] = true;
-
-        upscalerDraws.push_front(state);
-
-        upscalerDisabled = true; {
-            Serve(pContext, upscalerDraws);
-        } upscalerDisabled = false;
-    }
-#endif
+    Callbacks.RenderTargetsSet(pContext, NumViews, ppRenderTargetViews, pDepthStencilView);
 }
 
 void WINAPI DX11::Immediate::ClearDepthStencilView(
@@ -1881,19 +1634,6 @@ void WINAPI DX11::ClearDepthStencilView(
     FLOAT                  Depth,
     UINT8                  Stencil
 ) {
-    int gw_width  = 0, gw_height  = 0;
-    int fb_width  = 0, fb_height  = 0;
-    int img_width = 0, img_height = 0;
-    M2Fix::GameInstance().GWRenderGeometry(
-        gw_width,  gw_height,
-        fb_width,  fb_height,
-        img_width, img_height
-    );
-
-    if (M2Config::iInternalHeight > fb_height) {
-        Upscale(pContext);
-    }
-
     if (M2Config::iRendererLevel >= 2) {
         spdlog::info("[D3D11] ID3D11DeviceContext::ClearDepthStencilView({}, {}, {}, {})",
             fmt::ptr(pDepthStencilView),
@@ -1903,6 +1643,7 @@ void WINAPI DX11::ClearDepthStencilView(
         );
     }
 
+    Callbacks.DepthStencilClearing(pContext, pDepthStencilView, ClearFlags, Depth, Stencil);
     return M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
@@ -1949,12 +1690,13 @@ void WINAPI DX11::ExecuteCommandList(
     ID3D11CommandList   *pCommandList,
     BOOL                RestoreContextState
 ) {
-    HRESULT res = M2Hook::GetInstance().VirtualInvoke<HRESULT>(
+    M2Hook::GetInstance().VirtualInvoke<void>(
         pFunction,
         pContext,
         pCommandList,
         RestoreContextState
     );
+    Callbacks.CommandListExecuted(pContext, pCommandList, RestoreContextState);
 
     if (M2Config::iRendererLevel >= 2) {
         spdlog::info("[D3D11] ID3D11DeviceContext::ExecuteCommandList({}, {})",
@@ -1995,100 +1737,48 @@ void WINAPI DX11::Deferred::DrawIndexed(
 }
 
 #if defined(M2FIX_USE_IMGUI)
-BOOL WINAPI DX11::ShowWindow(
-    HWND hWnd,
-    int  nCmdShow
-) {
-    ImGui_ImplWin32_Init(hWnd);
-
-    return M2Hook::GetInstance().Invoke<BOOL>(
-        ShowWindow,
-        hWnd,
-        nCmdShow
-    );
-}
-#endif
-
-#if defined(M2FIX_USE_IMGUI)
 void DX11::Overlay(ID3D11DeviceContext *pContext)
 {
-    if (!pContext && M2Config::bConsole) {
+    if (!pContext) {
+        if (!overlayDisabled) return;
         overlayDisabled = false;
 
+        ImGui::CreateContext();
         ImGuiIO & io = ImGui::GetIO();
         io.IniFilename = nullptr;
         io.LogFilename = nullptr;
-
-        ImGui::CreateContext();
+        io.DisplaySize = ImVec2(1.0f, 1.0f);
+        io.DeltaTime = 1.0f / 60.0f;
         ImGui::StyleColorsLight();
-
-        HMODULE USER32 = LoadLibraryA("USER32.dll");
-        if (!USER32) {
-            spdlog::warn("[D3D11] Failed to load USER32.dll.");
-            overlayDisabled = true;
-            return;
-        }
-
-        auto USER32_ShowWindow = GetProcAddress(USER32, "ShowWindow");
-        if (!USER32_ShowWindow) {
-            spdlog::warn("[D3D11] ShowWindow lookup failed.");
-            overlayDisabled = true;
-            return;
-        }
-        bool ret = M2Hook::GetInstance().Hook(
-            USER32_ShowWindow,
-            ShowWindow,
-            "[D3D11] ShowWindow"
-        );
-
-        if (!ret) {
-            overlayDisabled = true;
-        }
-
         return;
     }
 
-    if (overlayDisabled) return;
-     overlayDisabled = true;
+    if (overlayDisabled || !pContext || pContext->GetType() != D3D11_DEVICE_CONTEXT_IMMEDIATE
+        || !Device || !ImGui::GetCurrentContext()) return;
+    overlayRendering = true;
+    struct Leave {
+        ~Leave() { overlayRendering = false; }
+    } leave;
 
-    bool upscalerEnabled = !upscalerDisabled;
-    upscalerDisabled = true;
-
-    struct ImGui_ImplDX11_Data
-    {
-        ID3D11Device             *pd3dDevice;
-        ID3D11DeviceContext      *pd3dDeviceContext;
-        IDXGIFactory             *pFactory;
-        ID3D11Buffer             *pVB;
-        ID3D11Buffer             *pIB;
-        ID3D11VertexShader       *pVertexShader;
-        ID3D11InputLayout        *pInputLayout;
-        ID3D11Buffer             *pVertexConstantBuffer;
-        ID3D11PixelShader        *pPixelShader;
-        ID3D11SamplerState       *pFontSampler;
-        ID3D11ShaderResourceView *pFontTextureView;
-        ID3D11RasterizerState    *pRasterizerState;
-        ID3D11BlendState         *pBlendState;
-        ID3D11DepthStencilState  *pDepthStencilState;
-        int                      VertexBufferSize;
-        int                      IndexBufferSize;
-    };
-
-    ImGuiIO & io = ImGui::GetIO();
-    ImGui_ImplDX11_Data *bd = reinterpret_cast<ImGui_ImplDX11_Data *>(
-        io.BackendRendererUserData
-    );
-    if (!bd || bd->pd3dDeviceContext != pContext) {
-        if (bd) ImGui_ImplDX11_Shutdown();
-        ImGui_ImplDX11_Init(Device, pContext);
+    if (overlayContext != pContext) {
+        ImGuiIO &io = ImGui::GetIO();
+        if (io.BackendRendererUserData) ImGui_ImplDX11_Shutdown();
+        if (!ImGui_ImplDX11_Init(Device, pContext)) {
+            spdlog::error("[D3D11] Could not start the version watermark overlay.");
+            overlayDisabled = true;
+            return;
+        }
+        overlayContext = pContext;
     }
 
+    ImGuiIO &io = ImGui::GetIO();
+    io.DeltaTime = 1.0f / 60.0f;
     ImGui_ImplDX11_NewFrame();
-    ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
 
+    ImGui::SetNextWindowPos(ImVec2(8.0f, 8.0f), ImGuiCond_Always);
     ImGui::Begin(
-        M2Fix::GetInstance().FixName().c_str(),
+        "MGSM2FixWatermark",
         nullptr,
         ImGuiWindowFlags_NoTitleBar      |
         ImGuiWindowFlags_NoResize        |
@@ -2098,23 +1788,93 @@ void DX11::Overlay(ID3D11DeviceContext *pContext)
         ImGuiWindowFlags_NoInputs
     );
 
-    ImGui::SetWindowPos(ImVec2(8, 8));
-    ImGui::SetWindowSize(ImVec2(105, 30));
-    auto wm = fmt::format("{} v{}",
+    const auto watermark = fmt::format("{} v{}",
         M2Fix::GetInstance().FixName(),
         M2Fix::GetInstance().FixVersion()
     );
 
-    ImGui::Text(wm.c_str());
+    ImGui::TextUnformatted(watermark.c_str());
     ImGui::End();
 
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
-    upscalerDisabled = !upscalerEnabled;
-    overlayDisabled = false;
 }
 #endif
+
+void DX11::RenderPresentOverlay(IDXGISwapChain *swapChain)
+{
+    if (!swapChain || !ImmediateContext || !Device) return;
+    const bool previousRendering = overlayRendering;
+    overlayRendering = true;
+    struct RestoreRendering
+    {
+        bool Previous;
+        ~RestoreRendering() { overlayRendering = Previous; }
+    } restore { previousRendering };
+
+    ColorCorrection::Draw(swapChain);
+
+#if defined(M2FIX_USE_IMGUI)
+    if (!M2Config::bConsole) return;
+    auto &dx11 = DX11::GetInstance();
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> renderTarget;
+    if (SUCCEEDED(swapChain->GetBuffer(0, IID_PPV_ARGS(&backBuffer)))) {
+        D3D11_TEXTURE2D_DESC desc {};
+        backBuffer->GetDesc(&desc);
+        if (desc.Width && desc.Height
+            && SUCCEEDED(Device->CreateRenderTargetView(backBuffer.Get(), nullptr, &renderTarget))) {
+            Microsoft::WRL::ComPtr<ID3D11RenderTargetView> previous;
+            Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthStencil;
+            ImmediateContext->OMGetRenderTargets(1, previous.GetAddressOf(), depthStencil.GetAddressOf());
+            UINT viewportCount = 0;
+            D3D11_VIEWPORT previousViewport {};
+            ImmediateContext->RSGetViewports(&viewportCount, nullptr);
+            if (viewportCount) {
+                viewportCount = 1;
+                ImmediateContext->RSGetViewports(&viewportCount, &previousViewport);
+            }
+            auto *target = renderTarget.Get();
+            ImmediateContext->OMSetRenderTargets(1, &target, nullptr);
+            D3D11_VIEWPORT viewport { 0.0f, 0.0f,
+                static_cast<float>(desc.Width), static_cast<float>(desc.Height), 0.0f, 1.0f };
+            ImmediateContext->RSSetViewports(1, &viewport);
+
+            ImGuiIO &io = ImGui::GetIO();
+            io.DisplaySize = ImVec2(viewport.Width, viewport.Height);
+            dx11.Overlay(ImmediateContext);
+
+            auto *previousTarget = previous.Get();
+            ImmediateContext->OMSetRenderTargets(1, &previousTarget, depthStencil.Get());
+            if (viewportCount) ImmediateContext->RSSetViewports(1, &previousViewport);
+        }
+    }
+#endif
+}
+
+#if defined(M2FIX_USE_IMGUI)
+HRESULT WINAPI DX11::SwapChain::Present(IDXGISwapChain *swapChain, UINT syncInterval, UINT flags)
+{
+    DX11::GetInstance().RenderPresentOverlay(swapChain);
+    return M2Hook::GetInstance().VirtualInvoke<HRESULT>(Present, swapChain, syncInterval, flags);
+}
+#else
+HRESULT WINAPI DX11::SwapChain::Present(IDXGISwapChain *swapChain, UINT syncInterval, UINT flags)
+{
+    DX11::GetInstance().RenderPresentOverlay(swapChain);
+    return M2Hook::GetInstance().VirtualInvoke<HRESULT>(Present, swapChain, syncInterval, flags);
+}
+#endif
+
+HRESULT WINAPI DX11::SwapChain::Present1(
+    IDXGISwapChain1 *swapChain, UINT syncInterval, UINT presentFlags,
+    const DXGI_PRESENT_PARAMETERS *parameters)
+{
+    DX11::GetInstance().RenderPresentOverlay(swapChain);
+    return M2Hook::GetInstance().VirtualInvoke<HRESULT>(
+        Present1, swapChain, syncInterval, presentFlags, parameters);
+}
 
 void WINAPI DX11::DrawIndexed(
     void (WINAPI *pFunction)(
@@ -2128,25 +1888,25 @@ void WINAPI DX11::DrawIndexed(
     UINT                StartIndexLocation,
     INT                 BaseVertexLocation
 ) {
-    M2Hook::GetInstance().VirtualInvoke<void>(
-        pFunction,
-        pContext,
-        IndexCount,
-        StartIndexLocation,
-        BaseVertexLocation
-    );
-
-    if (M2Config::iRendererLevel >= 3) {
-        spdlog::info("[D3D11] ID3D11DeviceContext::DrawIndexed({}, {}, {})",
+    const bool handled = !overlayRendering
+        && Callbacks.DrawIndexed(pContext, IndexCount, StartIndexLocation, BaseVertexLocation);
+    if (!handled) {
+        M2Hook::GetInstance().VirtualInvoke<void>(
+            pFunction,
+            pContext,
             IndexCount,
             StartIndexLocation,
             BaseVertexLocation
         );
+        if (M2Config::iRendererLevel >= 3) {
+            spdlog::info("[D3D11] ID3D11DeviceContext::DrawIndexed({}, {}, {})",
+                IndexCount,
+                StartIndexLocation,
+                BaseVertexLocation
+            );
+        }
     }
 
-#if defined(M2FIX_USE_IMGUI)
-    Overlay(pContext);
-#endif
 }
 
 HRESULT WINAPI DX11::Immediate::FinishCommandList(
@@ -2192,6 +1952,8 @@ HRESULT WINAPI DX11::FinishCommandList(
         ppCommandList
     );
 
+    if (SUCCEEDED(res) && ppCommandList && *ppCommandList)
+        Callbacks.CommandListFinished(pContext, RestoreDeferredContextState, *ppCommandList);
     if (M2Config::iRendererLevel >= 2) {
         spdlog::info("[D3D11] ID3D11DeviceContext::FinishCommandList({}, {})",
             RestoreDeferredContextState,
@@ -2232,53 +1994,22 @@ HRESULT WINAPI DX11::CreateDeferredContext(
         ppDeferredContext
     );
 
+    if (FAILED(res) || !ppDeferredContext || !*ppDeferredContext) return res;
     ID3D11DeviceContext *pDeferredContext = *ppDeferredContext;
-    if (DeferredContext) return res;
-    DeferredContext = pDeferredContext;
+    const bool first = !DeferredContext;
+    if (first) DeferredContext = pDeferredContext;
+    if (!(first ? HookContext(pDeferredContext)
+        : HookContext<Deferred, 3>(pDeferredContext, "[D3D11] Deferred context"))) {
+        spdlog::critical("[D3D11] Could not hook a deferred graphics context; the game cannot continue. Please report this with your log.");
+        std::terminate();
+    }
+    Callbacks.DeferredContextCreated(pDevice, ContextFlags, pDeferredContext);
 
     if (M2Config::iRendererLevel >= 1) {
         spdlog::info("[D3D11] ID3D11Device::CreateDeferredContext() -> {}",
             fmt::ptr(pDeferredContext)
         );
     }
-
-    M2Hook::GetInstance().VirtualTableHook(
-        pDeferredContext, "[D3D11] [Deferred] ID3D11DeviceContext"
-    );
-
-    #define VIRTUAL_HOOK(name) { \
-        M2Hook::GetInstance().VirtualHook( \
-            pDeferredContext, &ID3D11DeviceContext::name, \
-            DX11::Deferred::##name, "[D3D11] [Deferred] ID3D11DeviceContext::" #name \
-        ); \
-    }
-
-    VIRTUAL_HOOK(ClearRenderTargetView);
-    VIRTUAL_HOOK(ClearDepthStencilView);
-    VIRTUAL_HOOK(CopySubresourceRegion);
-    VIRTUAL_HOOK(PSSetShaderResources);
-    VIRTUAL_HOOK(PSSetSamplers);
-    VIRTUAL_HOOK(IASetPrimitiveTopology);
-    VIRTUAL_HOOK(IASetInputLayout);
-    VIRTUAL_HOOK(IASetVertexBuffers);
-    VIRTUAL_HOOK(Draw);
-    VIRTUAL_HOOK(DrawIndexed);
-    VIRTUAL_HOOK(UpdateSubresource);
-    VIRTUAL_HOOK(IASetIndexBuffer);
-    VIRTUAL_HOOK(VSSetShader);
-    VIRTUAL_HOOK(VSSetSamplers);
-    VIRTUAL_HOOK(VSSetShaderResources);
-    VIRTUAL_HOOK(PSSetShader);
-    VIRTUAL_HOOK(RSSetViewports);
-    VIRTUAL_HOOK(RSSetScissorRects);
-    VIRTUAL_HOOK(OMSetRenderTargets);
-
-    if (M2Config::iRendererLevel >= 2) {
-        VIRTUAL_HOOK(ExecuteCommandList);
-        VIRTUAL_HOOK(FinishCommandList);
-    }
-    #undef VIRTUAL_HOOK
-
     return res;
 }
 
@@ -2349,11 +2080,15 @@ HRESULT WINAPI DX11::CreateDevice(
         ppImmediateContext
     );
 
-    if (FAILED(res) || !ppDevice || !*ppDevice || !ppImmediateContext || !*ppImmediateContext) return res; //G-Darius calls a dummy d3d11 device creation at startup, which returns null pointers here, then uses d3d9 for all its actual rendering.
-
+    if (FAILED(res) || !ppDevice || !*ppDevice || !ppImmediateContext || !*ppImmediateContext) return res;
     ID3D11Device *pDevice = *ppDevice;
-    if (Device) return res;
     Device = pDevice;
+    ID3D11DeviceContext *pImmediateContext = *ppImmediateContext;
+    ImmediateContext = pImmediateContext;
+    if (!HookDevice(pDevice) || !HookContext(pImmediateContext)) {
+        spdlog::critical("[D3D11] Could not hook the graphics device; the game cannot continue. Please report this with your log.");
+        std::terminate();
+    }
 
     if (M2Config::iRendererLevel >= 1) {
         spdlog::info("[D3D11] D3D11CreateDevice({}, {}, {}) -> {}",
@@ -2363,440 +2098,54 @@ HRESULT WINAPI DX11::CreateDevice(
             fmt::ptr(pDevice)
         );
     }
-
-#if 0 //old mgs1 upscaler code
-    M2Hook::GetInstance().VirtualTableHook(
-        pDevice, "[D3D11] ID3D11Device"
-    );
-
-    #define VIRTUAL_HOOK(name) { \
-        M2Hook::GetInstance().VirtualHook( \
-            pDevice, &ID3D11Device::name, \
-            DX11::Device::##name, "[D3D11] ID3D11Device::" #name \
-        ); \
-    }
-
-    VIRTUAL_HOOK(CreateDeferredContext);
-    VIRTUAL_HOOK(CreateTexture2D);
-    VIRTUAL_HOOK(CreateShaderResourceView);
-
-    if (M2Config::iRendererLevel >= 2) {
-        VIRTUAL_HOOK(CreateRenderTargetView);
-        VIRTUAL_HOOK(CreateSamplerState);
-    }
-
-    if (M2Config::iRendererLevel >= 3) {
-        VIRTUAL_HOOK(CreateVertexShader);
-        VIRTUAL_HOOK(CreatePixelShader);
-    }
-    #undef VIRTUAL_HOOK
-#endif
-
-    ID3D11DeviceContext *pImmediateContext = *ppImmediateContext;
-    ImmediateContext = pImmediateContext;
-
-#if 0 //old mgs1 upscaler code
-    M2Hook::GetInstance().VirtualTableHook(
-        pImmediateContext, "[D3D11] [Immediate] ID3D11DeviceContext"
-    );
-
-	#define VIRTUAL_HOOK(name) { \
-        M2Hook::GetInstance().VirtualHook( \
-            pImmediateContext, &ID3D11DeviceContext::name, \
-            DX11::Immediate::##name, "[D3D11] [Immediate] ID3D11DeviceContext::" #name \
-        ); \
-    }
-
-    VIRTUAL_HOOK(ClearRenderTargetView);
-    VIRTUAL_HOOK(ClearDepthStencilView);
-    VIRTUAL_HOOK(CopySubresourceRegion);
-    VIRTUAL_HOOK(PSSetShaderResources);
-    VIRTUAL_HOOK(PSSetSamplers);
-    VIRTUAL_HOOK(IASetPrimitiveTopology);
-    VIRTUAL_HOOK(IASetInputLayout);
-    VIRTUAL_HOOK(IASetVertexBuffers);
-    VIRTUAL_HOOK(Draw);
-    VIRTUAL_HOOK(DrawIndexed);
-    VIRTUAL_HOOK(UpdateSubresource);
-    VIRTUAL_HOOK(IASetIndexBuffer);
-    VIRTUAL_HOOK(VSSetShader);
-    VIRTUAL_HOOK(VSSetSamplers);
-    VIRTUAL_HOOK(VSSetShaderResources);
-    VIRTUAL_HOOK(PSSetShader);
-    VIRTUAL_HOOK(RSSetViewports);
-    VIRTUAL_HOOK(RSSetScissorRects);
-    VIRTUAL_HOOK(OMSetRenderTargets);
-
-    if (M2Config::iRendererLevel >= 2) {
-        VIRTUAL_HOOK(ExecuteCommandList);
-        VIRTUAL_HOOK(FinishCommandList);
-    }
-	#undef VIRTUAL_HOOK
-
-    if (!upscalerDisabled) {
-        pDevice->CreateVertexShader(
-            upscalerVertexBlob->GetBufferPointer(),
-            upscalerVertexBlob->GetBufferSize(),
-            nullptr, &upscalerVertexShader
-        );
-        upscalerVertexShader->AddRef();
-
-        pDevice->CreatePixelShader(
-            upscalerPixelBlob->GetBufferPointer(),
-            upscalerPixelBlob->GetBufferSize(),
-            nullptr, &upscalerPixelShader
-        );
-        upscalerPixelShader->AddRef();
-
-        D3D11_SAMPLER_DESC upscalerSamplerDesc = {};
-        upscalerSamplerDesc.Filter         = D3D11_FILTER_MIN_MAG_MIP_POINT;
-        upscalerSamplerDesc.AddressU       = D3D11_TEXTURE_ADDRESS_CLAMP;
-        upscalerSamplerDesc.AddressV       = D3D11_TEXTURE_ADDRESS_CLAMP;
-        upscalerSamplerDesc.AddressW       = D3D11_TEXTURE_ADDRESS_CLAMP;
-        upscalerSamplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
-        upscalerSamplerDesc.MinLOD         = 0.0f;
-        upscalerSamplerDesc.MaxLOD         = D3D11_FLOAT32_MAX;
-        pDevice->CreateSamplerState(&upscalerSamplerDesc, &upscalerSampler);
-        upscalerSampler->AddRef();
-    }
-#endif
-
-    HookFactory(pDevice);
-
     ColorCorrection::Init();
 
     return res;
 }
 
-void DX11::HookFactory(ID3D11Device *pDevice)
-{
-    static bool hooked = false;
-    if (hooked) return;
-
-    IDXGIDevice *pDXGIDevice = nullptr;
-    if (SUCCEEDED(pDevice->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void **>(&pDXGIDevice)))) {
-        IDXGIAdapter *pDXGIAdapter = nullptr;
-        if (SUCCEEDED(pDXGIDevice->GetAdapter(&pDXGIAdapter))) {
-            IDXGIFactory *pDXGIFactory = nullptr;
-            if (SUCCEEDED(pDXGIAdapter->GetParent(__uuidof(IDXGIFactory), reinterpret_cast<void **>(&pDXGIFactory)))) {
-                // CreateSwapChain is always vtable slot 10. Don't use VmtHook for this, as it will try reading invalid memory beyond the actual slot and cause CTD.
-                void **factoryVtable = *reinterpret_cast<void ***>(pDXGIFactory);
-                hooked = M2Hook::GetInstance().Hook(
-                    factoryVtable[10],
-                    DX11::Factory::CreateSwapChain, "[D3D11] IDXGIFactory::CreateSwapChain"
-                );
-                IDXGIFactory2 *pDXGIFactory2 = nullptr;
-                if (SUCCEEDED(pDXGIFactory->QueryInterface(__uuidof(IDXGIFactory2), reinterpret_cast<void **>(&pDXGIFactory2)))) {
-                    void **factory2Vtable = *reinterpret_cast<void ***>(pDXGIFactory2);
-                    M2Hook::GetInstance().Hook(
-                        factory2Vtable[15],
-                        DX11::Factory::CreateSwapChainForHwnd, "[D3D11] IDXGIFactory2::CreateSwapChainForHwnd"
-                    );
-                    pDXGIFactory2->Release();
-                }
-                pDXGIFactory->Release();
-            }
-            pDXGIAdapter->Release();
-        }
-        pDXGIDevice->Release();
-    }
-
-}
-
-HRESULT WINAPI DX11::Device::CreateDeviceAndSwapChain(
-    IDXGIAdapter               *pAdapter,
-    D3D_DRIVER_TYPE            DriverType,
-    HMODULE                    Software,
-    UINT                       Flags,
-    const D3D_FEATURE_LEVEL    *pFeatureLevels,
-    UINT                       FeatureLevels,
-    UINT                       SDKVersion,
-    const DXGI_SWAP_CHAIN_DESC *pSwapChainDesc,
-    IDXGISwapChain             **ppSwapChain,
-    ID3D11Device               **ppDevice,
-    D3D_FEATURE_LEVEL          *pFeatureLevel,
-    ID3D11DeviceContext        **ppImmediateContext
-) {
-    return DX11::GetInstance().CreateDeviceAndSwapChain(
-        DX11::Device::CreateDeviceAndSwapChain,
-        pAdapter,
-        DriverType,
-        Software,
-        Flags,
-        pFeatureLevels,
-        FeatureLevels,
-        SDKVersion,
-        pSwapChainDesc,
-        ppSwapChain,
-        ppDevice,
-        pFeatureLevel,
-        ppImmediateContext
-    );
-}
-
 HRESULT WINAPI DX11::CreateDeviceAndSwapChain(
-    HRESULT (WINAPI *pFunction)(
-        IDXGIAdapter               *pAdapter,
-        D3D_DRIVER_TYPE            DriverType,
-        HMODULE                    Software,
-        UINT                       Flags,
-        const D3D_FEATURE_LEVEL    *pFeatureLevels,
-        UINT                       FeatureLevels,
-        UINT                       SDKVersion,
-        const DXGI_SWAP_CHAIN_DESC *pSwapChainDesc,
-        IDXGISwapChain             **ppSwapChain,
-        ID3D11Device               **ppDevice,
-        D3D_FEATURE_LEVEL          *pFeatureLevel,
-        ID3D11DeviceContext        **ppImmediateContext
-    ),
-    IDXGIAdapter               *pAdapter,
-    D3D_DRIVER_TYPE            DriverType,
-    HMODULE                    Software,
-    UINT                       Flags,
-    const D3D_FEATURE_LEVEL    *pFeatureLevels,
-    UINT                       FeatureLevels,
-    UINT                       SDKVersion,
-    const DXGI_SWAP_CHAIN_DESC *pSwapChainDesc,
-    IDXGISwapChain             **ppSwapChain,
-    ID3D11Device               **ppDevice,
-    D3D_FEATURE_LEVEL          *pFeatureLevel,
-    ID3D11DeviceContext        **ppImmediateContext
-) {
-    HRESULT res = M2Hook::GetInstance().Invoke<HRESULT>(
-        pFunction,
-        pAdapter,
-        DriverType,
-        Software,
-        Flags,
-        pFeatureLevels,
-        FeatureLevels,
-        SDKVersion,
-        pSwapChainDesc,
-        ppSwapChain,
-        ppDevice,
-        pFeatureLevel,
-        ppImmediateContext
-    );
-
-    if (FAILED(res)) return res;
-
-    if (!Device && ppDevice && *ppDevice && ppImmediateContext && *ppImmediateContext) {
-        Device = *ppDevice;
-        ImmediateContext = *ppImmediateContext;
-
-        if (M2Config::iRendererLevel >= 1) {
-            spdlog::info("[D3D11] D3D11CreateDeviceAndSwapChain({}, {}, {}) -> {}",
-                static_cast<int>(DriverType),
-                static_cast<int>(Flags),
-                static_cast<int>(SDKVersion),
-                fmt::ptr(Device)
-            );
-        }
-
-        HookFactory(Device);
-        ColorCorrection::Init();
-    }
-
-    if (!SwapChain && ppSwapChain && *ppSwapChain) {
-        SwapChain = *ppSwapChain;
-
-        if (M2Config::iRendererLevel >= 1) {
-            spdlog::info("[D3D11] D3D11CreateDeviceAndSwapChain({}) -> {}",
-                fmt::ptr(pSwapChainDesc),
-                fmt::ptr(SwapChain)
-            );
-        }
-
-        HookPresent(SwapChain);
-    }
-
-    return res;
-}
-
-HRESULT WINAPI DX11::Factory::CreateSwapChainForHwnd(
-    IDXGIFactory2 *pFactory,
-    IUnknown *pDevice,
-    HWND hWnd,
-    const DXGI_SWAP_CHAIN_DESC1 *pDesc,
-    const DXGI_SWAP_CHAIN_FULLSCREEN_DESC *pFullscreenDesc,
-    IDXGIOutput *pRestrictToOutput,
-    IDXGISwapChain1 **ppSwapChain
-) {
-    HRESULT res = M2Hook::GetInstance().Invoke<HRESULT>(
-        DX11::Factory::CreateSwapChainForHwnd,
-        pFactory,
-        pDevice,
-        hWnd,
-        pDesc,
-        pFullscreenDesc,
-        pRestrictToOutput,
-        ppSwapChain
-    );
-
-    if (FAILED(res) || !ppSwapChain || !*ppSwapChain) return res;
-
-    DX11::SwapChain = *ppSwapChain;
-    if (M2Config::iRendererLevel >= 1) {
-        spdlog::info("[D3D11] IDXGIFactory2::CreateSwapChainForHwnd({}) -> {}",
-            fmt::ptr(hWnd),
-            fmt::ptr(*ppSwapChain)
-        );
-    }
-    DX11::HookPresent(*ppSwapChain);
-    return res;
-}
-
-HRESULT WINAPI DX11::Factory::CreateSwapChain(
-    IDXGIFactory         *pFactory,
-    IUnknown             *pDevice,
-    DXGI_SWAP_CHAIN_DESC *pDesc,
-    IDXGISwapChain       **ppSwapChain
-) {
-    return DX11::GetInstance().CreateSwapChain(
-        DX11::Factory::CreateSwapChain,
-        pFactory,
-        pDevice,
-        pDesc,
-        ppSwapChain
-    );
-}
-
-HRESULT WINAPI DX11::CreateSwapChain(
-    HRESULT (WINAPI *pFunction)(
-        IDXGIFactory         *pFactory,
-        IUnknown             *pDevice,
-        DXGI_SWAP_CHAIN_DESC *pDesc,
-        IDXGISwapChain       **ppSwapChain
-    ),
-    IDXGIFactory         *pFactory,
-    IUnknown             *pDevice,
-    DXGI_SWAP_CHAIN_DESC *pDesc,
-    IDXGISwapChain       **ppSwapChain
-) {
-    HRESULT res = M2Hook::GetInstance().Invoke<HRESULT>(
-        pFunction,
-        pFactory,
-        pDevice,
-        pDesc,
-        ppSwapChain
-    );
-
-    if (FAILED(res) || SwapChain) return res;
-
-    SwapChain = *ppSwapChain;
-
-    if (M2Config::iRendererLevel >= 1) {
-        spdlog::info("[D3D11] IDXGIFactory::CreateSwapChain({}) -> {}",
-            fmt::ptr(pDesc),
-            fmt::ptr(SwapChain)
-        );
-    }
-
-    HookPresent(SwapChain);
-
-    return res;
-}
-
-// Present is always vtable slot 8. Don't use VmtHook for this, as it will try reading invalid memory beyond the actual slot and cause a ctd.
-void DX11::HookPresent(IDXGISwapChain *pSwapChain)
-{
-    void **swapChainVtable = *reinterpret_cast<void ***>(pSwapChain);
-    M2Hook::GetInstance().Hook(
-        swapChainVtable[8],
-        DX11::SwapChain::Present, "[D3D11] IDXGISwapChain::Present"
-    );
-    // Dominus uses Present1 for some reason just to make this even more fun.
-    IDXGISwapChain1 *pSwapChain1 = nullptr;
-    if (SUCCEEDED(pSwapChain->QueryInterface(__uuidof(IDXGISwapChain1), reinterpret_cast<void **>(&pSwapChain1)))) {
-        void **swapChain1Vtable = *reinterpret_cast<void ***>(pSwapChain1);
-        M2Hook::GetInstance().Hook(
-            swapChain1Vtable[22],
-            DX11::SwapChain::Present1, "[D3D11] IDXGISwapChain1::Present1"
-        );
-        pSwapChain1->Release();
-    }
-}
-
-HRESULT WINAPI DX11::SwapChain::Present1(
-    IDXGISwapChain1 *pSwapChain,
-    UINT SyncInterval,
+    IDXGIAdapter *pAdapter,
+    D3D_DRIVER_TYPE DriverType,
+    HMODULE Software,
     UINT Flags,
-    const DXGI_PRESENT_PARAMETERS *pPresentParameters
-) {
-    if (M2Config::iRendererLevel >= 2) {
-        spdlog::info("[D3D11] IDXGISwapChain1::Present1({}, {})", SyncInterval, Flags);
-    }
-    if (!(Flags & DXGI_PRESENT_TEST)) {
-        ColorCorrection::Draw(pSwapChain);
-    }
-    return M2Hook::GetInstance().Invoke<HRESULT>(
-        DX11::SwapChain::Present1,
-        pSwapChain,
-        SyncInterval,
-        Flags,
-        pPresentParameters
-    );
-}
+    const D3D_FEATURE_LEVEL *pFeatureLevels,
+    UINT FeatureLevels,
+    UINT SDKVersion,
+    const DXGI_SWAP_CHAIN_DESC *pSwapChainDesc,
+    IDXGISwapChain **ppSwapChain,
+    ID3D11Device **ppDevice,
+    D3D_FEATURE_LEVEL *pFeatureLevel,
+    ID3D11DeviceContext **ppImmediateContext)
+{
+    const auto result = M2Hook::GetInstance().Invoke<HRESULT>(
+        CreateDeviceAndSwapChain, pAdapter, DriverType, Software, Flags, pFeatureLevels,
+        FeatureLevels, SDKVersion, pSwapChainDesc, ppSwapChain, ppDevice, pFeatureLevel,
+        ppImmediateContext);
+    if (FAILED(result) || !ppDevice || !*ppDevice || !ppImmediateContext || !*ppImmediateContext) return result;
 
-HRESULT WINAPI DX11::SwapChain::Present(
-    IDXGISwapChain *pSwapChain,
-    UINT           SyncInterval,
-    UINT           Flags
-) {
-    return DX11::GetInstance().Present(
-        DX11::SwapChain::Present,
-        pSwapChain,
-        SyncInterval,
-        Flags
-    );
-}
-
-HRESULT WINAPI DX11::Present(
-    HRESULT (WINAPI *pFunction)(
-        IDXGISwapChain *pSwapChain,
-        UINT           SyncInterval,
-        UINT           Flags
-    ),
-    IDXGISwapChain *pSwapChain,
-    UINT           SyncInterval,
-    UINT           Flags
-) {
-    if (M2Config::iRendererLevel >= 2) {
-        spdlog::info("[D3D11] IDXGISwapChain::Present({}, {})",
-            SyncInterval,
-            Flags
-        );
+    Device = *ppDevice;
+    ImmediateContext = *ppImmediateContext;
+    if (!HookDevice(Device) || !HookContext(ImmediateContext)) {
+        spdlog::critical("[D3D11] Could not hook the graphics device; the game cannot continue. Please report this with your log.");
+        std::terminate();
     }
-    ColorCorrection::Draw(pSwapChain);
-
-    return M2Hook::GetInstance().Invoke<HRESULT>(
-        pFunction,
-        pSwapChain,
-        SyncInterval,
-        Flags
-    );
+    if (ppSwapChain && *ppSwapChain && !swapChainHooked && !HookSwapChain(*ppSwapChain)) {
+        spdlog::error("[D3D11] Could not hook swap chain presentation.");
+    }
+    ColorCorrection::Init();
+    return result;
 }
 
 void DX11::Load()
 {
-    HMODULE D3DCompiler_47 = LoadLibraryA("D3DCompiler_47.dll");
-    if (!D3DCompiler_47) {
-        spdlog::warn("[D3D11] Failed to load D3DCompiler_47.dll.");
-        return;
-    }
-
-    D3DCompile = reinterpret_cast<pD3DCompile>(
-        GetProcAddress(D3DCompiler_47, "D3DCompile")
-        );
+    if (loaded) return;
+    loaded = true;
+    HMODULE d3dCompiler = LoadLibraryExA("d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    D3DCompile = d3dCompiler
+        ? reinterpret_cast<pD3DCompile>(GetProcAddress(d3dCompiler, "D3DCompile")) : nullptr;
     if (!D3DCompile) {
-        spdlog::warn("[D3D11] D3DCompile lookup failed.");
-        return;
+        spdlog::error("[D3D11] D3DCompile is unavailable; shader effects are disabled.");
     }
-
-#if 0 //old mgs1 upscaler code
-    Upscale(nullptr);
-#endif
-
 #if defined(M2FIX_USE_IMGUI)
     Overlay(nullptr);
 #endif
@@ -2810,40 +2159,34 @@ void DX11::Load()
     auto d3d11_CreateDevice = reinterpret_cast<PFN_D3D11_CREATE_DEVICE>(
         GetProcAddress(d3d11, "D3D11CreateDevice")
     );
-    if (d3d11_CreateDevice) {
-        M2Hook::GetInstance().Hook(
-            d3d11_CreateDevice,
-            DX11::Device::CreateDevice, "[D3D11] D3D11CreateDevice"
-        );
-    } else {
+    if (!d3d11_CreateDevice) {
         spdlog::info("[D3D11] D3D11CreateDevice lookup failed.");
+        return;
     }
-
-    typedef HRESULT (WINAPI *PFN_D3D11_CREATE_DEVICE_AND_SWAP_CHAIN)(
-        IDXGIAdapter               *pAdapter,
-        D3D_DRIVER_TYPE            DriverType,
-        HMODULE                    Software,
-        UINT                       Flags,
-        const D3D_FEATURE_LEVEL    *pFeatureLevels,
-        UINT                       FeatureLevels,
-        UINT                       SDKVersion,
-        const DXGI_SWAP_CHAIN_DESC *pSwapChainDesc,
-        IDXGISwapChain             **ppSwapChain,
-        ID3D11Device               **ppDevice,
-        D3D_FEATURE_LEVEL          *pFeatureLevel,
-        ID3D11DeviceContext        **ppImmediateContext
+    M2Hook::GetInstance().Hook(
+        d3d11_CreateDevice,
+        DX11::Device::CreateDevice, "[D3D11] D3D11CreateDevice"
     );
-
     auto d3d11_CreateDeviceAndSwapChain = reinterpret_cast<PFN_D3D11_CREATE_DEVICE_AND_SWAP_CHAIN>(
-        GetProcAddress(d3d11, "D3D11CreateDeviceAndSwapChain")
-    );
+        GetProcAddress(d3d11, "D3D11CreateDeviceAndSwapChain"));
     if (d3d11_CreateDeviceAndSwapChain) {
         M2Hook::GetInstance().Hook(
             d3d11_CreateDeviceAndSwapChain,
-            DX11::Device::CreateDeviceAndSwapChain, "[D3D11] D3D11CreateDeviceAndSwapChain"
-        );
-    } else {
-        spdlog::info("[D3D11] D3D11CreateDeviceAndSwapChain lookup failed.");
+            DX11::CreateDeviceAndSwapChain, "[D3D11] D3D11CreateDeviceAndSwapChain");
+    }
+
+    HMODULE dxgi = LoadLibraryA("dxgi.dll");
+    if (dxgi) {
+        for (const auto &[name, replacement] : std::array {
+            std::pair{"CreateDXGIFactory", reinterpret_cast<void *>(DX11::CreateDXGIFactory)},
+            std::pair{"CreateDXGIFactory1", reinterpret_cast<void *>(DX11::CreateDXGIFactory1)},
+            std::pair{"CreateDXGIFactory2", reinterpret_cast<void *>(DX11::CreateDXGIFactory2)},
+        }) {
+            if (auto *function = GetProcAddress(dxgi, name)) {
+                const auto label = std::string("[D3D11] ") + name;
+                M2Hook::GetInstance().Hook(function, replacement, label.c_str());
+            }
+        }
     }
 }
 

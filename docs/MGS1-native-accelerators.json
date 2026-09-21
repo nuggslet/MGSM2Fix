@@ -1,0 +1,2192 @@
+{
+  "schema": 1,
+  "executable": "METAL GEAR SOLID.exe",
+  "executable_sha256": "67596d1860991d98a76fadff9558564e8e2b19472adcc324288d39c10bd61079",
+  "idb_provenance": {
+    "installed_executable_sha256": "67596d1860991d98a76fadff9558564e8e2b19472adcc324288d39c10bd61079",
+    "idb_recorded_input_sha256": "e320062847ec71a52292e9931bcf2ee33ea6586429ecb2a38e567ab37b66c373",
+    "handler_extents_verified": 10613,
+    "handler_mismatches": [],
+    "dir64_relocations": 20405
+  },
+  "image_size": 30007296,
+  "registrations": 11517,
+  "distinct_handlers": 10613,
+  "catalogue_sha256": "bff32862e35e82158c0a90a238fe169156e85b45bdfb99e7257d69a4b15a7629",
+  "tables": [
+    {
+      "name": "mgs_sm_r3000",
+      "record_rva": 11236304,
+      "table_rva": 7824272,
+      "checksum": 2082211332,
+      "role": "supplemental",
+      "count": 7,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_vr_eu",
+      "after_primary": false
+    },
+    {
+      "name": "mgs_r3000_vr_eu",
+      "record_rva": 11236344,
+      "table_rva": 7808016,
+      "checksum": 2082211332,
+      "role": "primary",
+      "count": 1016,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_r3000_vr_us",
+      "record_rva": 11236408,
+      "table_rva": 7827152,
+      "checksum": 2234303586,
+      "role": "primary",
+      "count": 1012,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_vrm_r3000",
+      "record_rva": 11236448,
+      "table_rva": 7843344,
+      "checksum": 2234303586,
+      "role": "supplemental",
+      "count": 7,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_vr_us",
+      "after_primary": true
+    },
+    {
+      "name": "mgs_r3000_vr_jp",
+      "record_rva": 11236512,
+      "table_rva": 7848624,
+      "checksum": 2149625275,
+      "role": "primary",
+      "count": 1009,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_integral_disc3_r3000",
+      "record_rva": 11236552,
+      "table_rva": 7845872,
+      "checksum": 2149625275,
+      "role": "supplemental",
+      "count": 7,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_vr_jp",
+      "after_primary": true
+    },
+    {
+      "name": "mgs_r3000_int",
+      "record_rva": 11236616,
+      "table_rva": 7865024,
+      "checksum": 2144794119,
+      "role": "primary",
+      "count": 1036,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_integral_disc1_r3000",
+      "record_rva": 11236656,
+      "table_rva": 7882064,
+      "checksum": 2144794119,
+      "role": "supplemental",
+      "count": 8,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_int",
+      "after_primary": true
+    },
+    {
+      "name": "mgs_es_disc1_r3000",
+      "record_rva": 11236720,
+      "table_rva": 7904400,
+      "checksum": 1672617025,
+      "role": "supplemental",
+      "count": 8,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_es",
+      "after_primary": false
+    },
+    {
+      "name": "mgs_r3000_es",
+      "record_rva": 11236760,
+      "table_rva": 7885168,
+      "checksum": 1672617025,
+      "role": "primary",
+      "count": 1038,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_de_disc1_r3000",
+      "record_rva": 11236824,
+      "table_rva": 7921840,
+      "checksum": 1722744453,
+      "role": "supplemental",
+      "count": 8,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_de",
+      "after_primary": false
+    },
+    {
+      "name": "mgs_r3000_de",
+      "record_rva": 11236864,
+      "table_rva": 7904944,
+      "checksum": 1722744453,
+      "role": "primary",
+      "count": 1038,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_r3000_it",
+      "record_rva": 11236904,
+      "table_rva": 7925104,
+      "checksum": 1739514569,
+      "role": "primary",
+      "count": 1038,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_it_disc1_r3000",
+      "record_rva": 11236944,
+      "table_rva": 7941888,
+      "checksum": 1739514569,
+      "role": "supplemental",
+      "count": 8,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_it",
+      "after_primary": true
+    },
+    {
+      "name": "mgs_r3000_fr",
+      "record_rva": 11237008,
+      "table_rva": 7945200,
+      "checksum": 1705981437,
+      "role": "primary",
+      "count": 1038,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_fr_disc1_r3000",
+      "record_rva": 11237048,
+      "table_rva": 7945008,
+      "checksum": 1705981437,
+      "role": "supplemental",
+      "count": 8,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_fr",
+      "after_primary": true
+    },
+    {
+      "name": "mgs_r3000_uk",
+      "record_rva": 11237112,
+      "table_rva": 7965312,
+      "checksum": 1605728953,
+      "role": "primary",
+      "count": 1038,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_en_disc1_r3000",
+      "record_rva": 11237152,
+      "table_rva": 7965072,
+      "checksum": 1605728953,
+      "role": "supplemental",
+      "count": 8,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_uk",
+      "after_primary": true
+    },
+    {
+      "name": "mgs_r3000_us",
+      "record_rva": 11237216,
+      "table_rva": 7985056,
+      "checksum": 2986820813,
+      "role": "primary",
+      "count": 1038,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_us_disc1_r3000",
+      "record_rva": 11237256,
+      "table_rva": 8004592,
+      "checksum": 2986820813,
+      "role": "supplemental",
+      "count": 8,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_us",
+      "after_primary": true
+    },
+    {
+      "name": "mgs_r3000_jp",
+      "record_rva": 11237320,
+      "table_rva": 8005488,
+      "checksum": 2009656595,
+      "role": "primary",
+      "count": 1037,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ]
+    },
+    {
+      "name": "mgs_jp_disc1_r3000",
+      "record_rva": 11237360,
+      "table_rva": 8022128,
+      "checksum": 2009656595,
+      "role": "supplemental",
+      "count": 8,
+      "dependencies": [
+        "acc_kernel",
+        "acc_libc2",
+        "acc_libcard",
+        "acc_libcd",
+        "acc_libetc",
+        "acc_libgpu",
+        "acc_libgte",
+        "acc_libpad",
+        "acc_libspu"
+      ],
+      "primary": "mgs_r3000_jp",
+      "after_primary": true
+    },
+    {
+      "name": "acc_libspu",
+      "record_rva": 11237472,
+      "table_rva": 8025120,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 6,
+      "dependencies": []
+    },
+    {
+      "name": "acc_libsnd",
+      "record_rva": 11237536,
+      "table_rva": 8026080,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 1,
+      "dependencies": []
+    },
+    {
+      "name": "acc_libpress",
+      "record_rva": 11237600,
+      "table_rva": 8026096,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 1,
+      "dependencies": []
+    },
+    {
+      "name": "acc_libpad",
+      "record_rva": 11237664,
+      "table_rva": 8026128,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 5,
+      "dependencies": []
+    },
+    {
+      "name": "acc_libgte",
+      "record_rva": 11237728,
+      "table_rva": 8026312,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 1,
+      "dependencies": []
+    },
+    {
+      "name": "acc_libgpu",
+      "record_rva": 11237792,
+      "table_rva": 8026736,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 18,
+      "dependencies": []
+    },
+    {
+      "name": "acc_libetc",
+      "record_rva": 11237856,
+      "table_rva": 8027472,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 6,
+      "dependencies": []
+    },
+    {
+      "name": "acc_libcard",
+      "record_rva": 11237920,
+      "table_rva": 8027568,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 19,
+      "dependencies": []
+    },
+    {
+      "name": "acc_libcd",
+      "record_rva": 11237984,
+      "table_rva": 8028000,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 12,
+      "dependencies": []
+    },
+    {
+      "name": "acc_libc2",
+      "record_rva": 11238048,
+      "table_rva": 8028600,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 1,
+      "dependencies": []
+    },
+    {
+      "name": "acc_kernel",
+      "record_rva": 11238112,
+      "table_rva": 8028832,
+      "checksum": 4294967295,
+      "role": "library",
+      "count": 24,
+      "dependencies": []
+    }
+  ],
+  "buckets": {
+    "bootstrap.entry": "Guest entry, SDK-stub rewriting, BSS and register initialization.",
+    "bootstrap.main": "Native __main trampoline; resumes at the guest return address.",
+    "input.bridge": "Collection controller remapping using the shared guest bridge.",
+    "input.polling": "Guest pad polling, conversion and input task processing.",
+    "integration.disc-change": "Context-checked command 2 for the automatic disc-change handshake.",
+    "integration.load-signal": "Intercepts the load-complete printf format and signals the host.",
+    "integration.achievements": "Writes dedicated achievement/event bytes; not the command mailbox.",
+    "integration.stage-bypass": "Stage-conditioned immediate return; ultimate reason remains unresolved.",
+    "rendering.geometry": "Guest matrices, transforms, projection, subdivision and vector operations.",
+    "rendering.visibility": "Guest bounds, clipping, screen visibility and thermal-object processing.",
+    "rendering.lighting": "Guest light vectors/matrices, shading and packet colours.",
+    "rendering.packets": "Guest primitive construction, ordering, packet allocation and channel processing.",
+    "rendering.textures": "Guest PCX inflation, texture lookup/loading and thermal palette updates.",
+    "rendering.native-pipeline": "Native object/packet tracking and rendering-buffer coordination.",
+    "rendering.highp-geometry": "High-precision geometry replacements gated by highp in primary wrappers.",
+    "rendering.fog": "High-precision native fog-state interception.",
+    "rendering.texture-bridge": "PCX upload/texture rectangle tracking consumed by native presentation.",
+    "animation.motion": "Guest joint/keyframe decoding, interpolation and model motion.",
+    "cutscene.runtime": "Guest demo execution, camera/model transforms and scripted animation.",
+    "ui.hd-font": "Native font registration, drawing, clearing, updating and menu/overlay text capture.",
+    "ui.controller-glyphs": "Collection/controller-dependent replacement of encoded button characters.",
+    "ui.font-context": "Stage/overlay-dependent selection or reset of native font context.",
+    "ui.bitmap-font": "Translated guest bitmap-font work, distinct from native HD-font interception.",
+    "ui.codec": "Translated codec/radio, portrait framing and numeric text drawing.",
+    "ui.radar": "Translated radar-map drawing.",
+    "ui.menu": "Translated menu management and other menu/scope UI work.",
+    "audio.engine": "Guest sound driver, sequencing, SPU transfer, interrupts and streaming.",
+    "io.streaming": "Guest file/stream availability and buffer processing.",
+    "runtime.tasks": "Guest task scheduling, messaging, VBlank/tick timing and serial task work.",
+    "runtime.memory": "Guest allocation, clearing, copying and memory-system bookkeeping.",
+    "runtime.actors": "Guest actor execution, deferred actions and actor message handling.",
+    "runtime.utilities": "Guest string hashes, random numbers and other small shared utilities.",
+    "gameplay.collision": "Guest hazards, routing, floor/wall tests and target intersections.",
+    "gameplay.control": "Guest game/control/object/status processing.",
+    "scripting.variables": "Ordinary translated GCL lookup/variable work, not native event interception.",
+    "unresolved": "Registration is verified, but no defensible functional attribution is made.",
+    "sdk.kernel": "BIOS/kernel calls, heap, callbacks, card/file services and trap vectors.",
+    "sdk.libc2": "C-library memory/string/utility selector services.",
+    "sdk.libcard": "Memory-card protocol, filesystem and read/write services.",
+    "sdk.libcd": "CD-ROM command, synchronization, status and transfer services.",
+    "sdk.libetc": "VSync, callback and interrupt-management services.",
+    "sdk.libgpu": "GPU packet, image transfer, display/draw-environment services.",
+    "sdk.libgte": "GTE/vector/matrix geometry services.",
+    "sdk.libpad": "Pad/controller initialization and polling services.",
+    "sdk.libspu": "SPU register, transfer and audio-control services.",
+    "sdk.libsnd": "Sound-library selector entry; present but not a declared MGS dependency.",
+    "sdk.libpress": "Compressed-image/MDEC selector entry; present but not a declared MGS dependency."
+  },
+  "confidence": {
+    "source-owned": "Integral original symbol interval establishes ownership, not native semantic equivalence.",
+    "family": "Native mechanism/module inspection or conservative structural family correspondence.",
+    "tentative": "Long opcode-only correspondence; operands/registers/addresses are not preserved.",
+    "effect-only": "Observable condition/effect is known; the reason for it is unresolved.",
+    "unresolved": "No sufficiently unambiguous attribution; retained explicitly."
+  },
+  "modes": [
+    "translated-block",
+    "native-intervention",
+    "sdk-service",
+    "supplemental-geometry"
+  ],
+  "sdk_vectors": [
+    {
+      "module": "acc_libspu",
+      "table_rva": 8025216,
+      "count": 27,
+      "entries": [
+        {
+          "selector": 0,
+          "handler_rva": 5933344,
+          "name": null
+        },
+        {
+          "selector": 1,
+          "handler_rva": 5940992,
+          "name": null
+        },
+        {
+          "selector": 2,
+          "handler_rva": 5937296,
+          "name": null
+        },
+        {
+          "selector": 3,
+          "handler_rva": 5937488,
+          "name": null
+        },
+        {
+          "selector": 4,
+          "handler_rva": 5937696,
+          "name": null
+        },
+        {
+          "selector": 5,
+          "handler_rva": 5935200,
+          "name": null
+        },
+        {
+          "selector": 6,
+          "handler_rva": 5936400,
+          "name": null
+        },
+        {
+          "selector": 7,
+          "handler_rva": 5935408,
+          "name": null
+        },
+        {
+          "selector": 8,
+          "handler_rva": 5934064,
+          "name": null
+        },
+        {
+          "selector": 9,
+          "handler_rva": 5941200,
+          "name": null
+        },
+        {
+          "selector": 10,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 11,
+          "handler_rva": 5938816,
+          "name": null
+        },
+        {
+          "selector": 12,
+          "handler_rva": 5935856,
+          "name": null
+        },
+        {
+          "selector": 13,
+          "handler_rva": 5936000,
+          "name": null
+        },
+        {
+          "selector": 14,
+          "handler_rva": 5936144,
+          "name": null
+        },
+        {
+          "selector": 15,
+          "handler_rva": 5939424,
+          "name": null
+        },
+        {
+          "selector": 16,
+          "handler_rva": 5941200,
+          "name": null
+        },
+        {
+          "selector": 17,
+          "handler_rva": 5941200,
+          "name": null
+        },
+        {
+          "selector": 18,
+          "handler_rva": 5941232,
+          "name": null
+        },
+        {
+          "selector": 19,
+          "handler_rva": 5941344,
+          "name": null
+        },
+        {
+          "selector": 20,
+          "handler_rva": 5941504,
+          "name": null
+        },
+        {
+          "selector": 21,
+          "handler_rva": 5941888,
+          "name": null
+        },
+        {
+          "selector": 22,
+          "handler_rva": 5936736,
+          "name": null
+        },
+        {
+          "selector": 23,
+          "handler_rva": 5936832,
+          "name": null
+        },
+        {
+          "selector": 24,
+          "handler_rva": 5939696,
+          "name": null
+        },
+        {
+          "selector": 25,
+          "handler_rva": 5934528,
+          "name": null
+        },
+        {
+          "selector": 26,
+          "handler_rva": 5936976,
+          "name": null
+        }
+      ]
+    },
+    {
+      "module": "acc_libpad",
+      "table_rva": 8026208,
+      "count": 13,
+      "entries": [
+        {
+          "selector": 0,
+          "handler_rva": 5942416,
+          "name": null
+        },
+        {
+          "selector": 1,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 2,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 3,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 4,
+          "handler_rva": 5942656,
+          "name": null
+        },
+        {
+          "selector": 5,
+          "handler_rva": 5942736,
+          "name": null
+        },
+        {
+          "selector": 6,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 7,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 8,
+          "handler_rva": 5942880,
+          "name": null
+        },
+        {
+          "selector": 9,
+          "handler_rva": 5942960,
+          "name": null
+        },
+        {
+          "selector": 10,
+          "handler_rva": 5942960,
+          "name": null
+        },
+        {
+          "selector": 11,
+          "handler_rva": 5942992,
+          "name": null
+        },
+        {
+          "selector": 12,
+          "handler_rva": 5943520,
+          "name": null
+        }
+      ]
+    },
+    {
+      "module": "acc_libgte",
+      "table_rva": 8026368,
+      "count": 41,
+      "entries": [
+        {
+          "selector": 0,
+          "handler_rva": 5945488,
+          "name": "libgte_InitGeom"
+        },
+        {
+          "selector": 1,
+          "handler_rva": 5948736,
+          "name": null
+        },
+        {
+          "selector": 2,
+          "handler_rva": 5949056,
+          "name": "libgte_ApplyMatrixLV"
+        },
+        {
+          "selector": 3,
+          "handler_rva": 5949376,
+          "name": null
+        },
+        {
+          "selector": 4,
+          "handler_rva": 5949744,
+          "name": null
+        },
+        {
+          "selector": 5,
+          "handler_rva": 5946176,
+          "name": null
+        },
+        {
+          "selector": 6,
+          "handler_rva": 5946304,
+          "name": null
+        },
+        {
+          "selector": 7,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 8,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 9,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 10,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 11,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 12,
+          "handler_rva": 5946896,
+          "name": null
+        },
+        {
+          "selector": 13,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 14,
+          "handler_rva": 5950112,
+          "name": null
+        },
+        {
+          "selector": 15,
+          "handler_rva": 5950368,
+          "name": null
+        },
+        {
+          "selector": 16,
+          "handler_rva": 5950624,
+          "name": null
+        },
+        {
+          "selector": 17,
+          "handler_rva": 5950944,
+          "name": null
+        },
+        {
+          "selector": 18,
+          "handler_rva": 5952128,
+          "name": null
+        },
+        {
+          "selector": 19,
+          "handler_rva": 5951168,
+          "name": null
+        },
+        {
+          "selector": 20,
+          "handler_rva": 5951488,
+          "name": null
+        },
+        {
+          "selector": 21,
+          "handler_rva": 5952608,
+          "name": null
+        },
+        {
+          "selector": 22,
+          "handler_rva": 5952608,
+          "name": null
+        },
+        {
+          "selector": 23,
+          "handler_rva": 5951808,
+          "name": null
+        },
+        {
+          "selector": 24,
+          "handler_rva": 5953088,
+          "name": null
+        },
+        {
+          "selector": 25,
+          "handler_rva": 5953568,
+          "name": null
+        },
+        {
+          "selector": 26,
+          "handler_rva": 5953760,
+          "name": null
+        },
+        {
+          "selector": 27,
+          "handler_rva": 5947520,
+          "name": null
+        },
+        {
+          "selector": 28,
+          "handler_rva": 5947584,
+          "name": null
+        },
+        {
+          "selector": 29,
+          "handler_rva": 5947808,
+          "name": null
+        },
+        {
+          "selector": 30,
+          "handler_rva": 5947872,
+          "name": null
+        },
+        {
+          "selector": 31,
+          "handler_rva": 5946992,
+          "name": "get_sqrt_table_value"
+        },
+        {
+          "selector": 32,
+          "handler_rva": 5954416,
+          "name": null
+        },
+        {
+          "selector": 33,
+          "handler_rva": 5954128,
+          "name": null
+        },
+        {
+          "selector": 34,
+          "handler_rva": 5954288,
+          "name": null
+        },
+        {
+          "selector": 35,
+          "handler_rva": 5948192,
+          "name": null
+        },
+        {
+          "selector": 36,
+          "handler_rva": 5948368,
+          "name": null
+        },
+        {
+          "selector": 37,
+          "handler_rva": 5948544,
+          "name": null
+        },
+        {
+          "selector": 38,
+          "handler_rva": 5946448,
+          "name": null
+        },
+        {
+          "selector": 39,
+          "handler_rva": 5946704,
+          "name": null
+        },
+        {
+          "selector": 40,
+          "handler_rva": 5946800,
+          "name": null
+        }
+      ]
+    },
+    {
+      "module": "acc_libgpu",
+      "table_rva": 8027024,
+      "count": 41,
+      "entries": [
+        {
+          "selector": 0,
+          "handler_rva": 5955888,
+          "name": null
+        },
+        {
+          "selector": 1,
+          "handler_rva": 5956384,
+          "name": null
+        },
+        {
+          "selector": 2,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 3,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 4,
+          "handler_rva": 5956496,
+          "name": null
+        },
+        {
+          "selector": 5,
+          "handler_rva": 5956704,
+          "name": null
+        },
+        {
+          "selector": 6,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 7,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 8,
+          "handler_rva": 5956768,
+          "name": null
+        },
+        {
+          "selector": 9,
+          "handler_rva": 5957040,
+          "name": null
+        },
+        {
+          "selector": 10,
+          "handler_rva": 5957072,
+          "name": null
+        },
+        {
+          "selector": 11,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 12,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 13,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 14,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 15,
+          "handler_rva": 5957152,
+          "name": "gpulib_GetTPage"
+        },
+        {
+          "selector": 16,
+          "handler_rva": 5957264,
+          "name": "gpulib_LoadImage"
+        },
+        {
+          "selector": 17,
+          "handler_rva": 5957344,
+          "name": "gpulib_LoadImage2"
+        },
+        {
+          "selector": 18,
+          "handler_rva": 5957376,
+          "name": "gpulib_MoveImage"
+        },
+        {
+          "selector": 19,
+          "handler_rva": 5957616,
+          "name": "gpulib_MoveImage2"
+        },
+        {
+          "selector": 20,
+          "handler_rva": 5957648,
+          "name": null
+        },
+        {
+          "selector": 21,
+          "handler_rva": 5958864,
+          "name": null
+        },
+        {
+          "selector": 22,
+          "handler_rva": 5960672,
+          "name": null
+        },
+        {
+          "selector": 23,
+          "handler_rva": 5959760,
+          "name": null
+        },
+        {
+          "selector": 24,
+          "handler_rva": 5960144,
+          "name": null
+        },
+        {
+          "selector": 25,
+          "handler_rva": 5960208,
+          "name": null
+        },
+        {
+          "selector": 26,
+          "handler_rva": 5959984,
+          "name": null
+        },
+        {
+          "selector": 27,
+          "handler_rva": 5960400,
+          "name": null
+        },
+        {
+          "selector": 28,
+          "handler_rva": 5960528,
+          "name": null
+        },
+        {
+          "selector": 29,
+          "handler_rva": 5960800,
+          "name": null
+        },
+        {
+          "selector": 30,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 31,
+          "handler_rva": 5960896,
+          "name": null
+        },
+        {
+          "selector": 32,
+          "handler_rva": 5960992,
+          "name": null
+        },
+        {
+          "selector": 33,
+          "handler_rva": 5961136,
+          "name": null
+        },
+        {
+          "selector": 34,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 35,
+          "handler_rva": 5961232,
+          "name": null
+        },
+        {
+          "selector": 36,
+          "handler_rva": 5961312,
+          "name": null
+        },
+        {
+          "selector": 37,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 38,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 39,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 40,
+          "handler_rva": 5959232,
+          "name": null
+        }
+      ]
+    },
+    {
+      "module": "acc_libetc",
+      "table_rva": 8027360,
+      "count": 14,
+      "entries": [
+        {
+          "selector": 0,
+          "handler_rva": 5967072,
+          "name": "libetc_ResetCallback"
+        },
+        {
+          "selector": 1,
+          "handler_rva": 5968080,
+          "name": null
+        },
+        {
+          "selector": 2,
+          "handler_rva": 5970112,
+          "name": "libetc_DMACallback"
+        },
+        {
+          "selector": 3,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 4,
+          "handler_rva": 5970336,
+          "name": null
+        },
+        {
+          "selector": 5,
+          "handler_rva": 5968144,
+          "name": "libetc_InterruptCallback"
+        },
+        {
+          "selector": 6,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 7,
+          "handler_rva": 5968944,
+          "name": null
+        },
+        {
+          "selector": 8,
+          "handler_rva": 5970400,
+          "name": null
+        },
+        {
+          "selector": 9,
+          "handler_rva": 5969536,
+          "name": null
+        },
+        {
+          "selector": 10,
+          "handler_rva": 5969040,
+          "name": null
+        },
+        {
+          "selector": 11,
+          "handler_rva": 5969024,
+          "name": null
+        },
+        {
+          "selector": 12,
+          "handler_rva": 5966512,
+          "name": "libetc_VSync"
+        },
+        {
+          "selector": 13,
+          "handler_rva": 5969456,
+          "name": null
+        }
+      ]
+    },
+    {
+      "module": "acc_libcard",
+      "table_rva": 8027872,
+      "count": 14,
+      "entries": [
+        {
+          "selector": 0,
+          "handler_rva": 5971616,
+          "name": null
+        },
+        {
+          "selector": 1,
+          "handler_rva": 5972192,
+          "name": null
+        },
+        {
+          "selector": 2,
+          "handler_rva": 5972272,
+          "name": null
+        },
+        {
+          "selector": 3,
+          "handler_rva": 5972304,
+          "name": null
+        },
+        {
+          "selector": 4,
+          "handler_rva": 5972560,
+          "name": null
+        },
+        {
+          "selector": 5,
+          "handler_rva": 5972832,
+          "name": null
+        },
+        {
+          "selector": 6,
+          "handler_rva": 5973152,
+          "name": null
+        },
+        {
+          "selector": 7,
+          "handler_rva": 5973184,
+          "name": null
+        },
+        {
+          "selector": 8,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 9,
+          "handler_rva": 5973216,
+          "name": null
+        },
+        {
+          "selector": 10,
+          "handler_rva": 5973248,
+          "name": null
+        },
+        {
+          "selector": 11,
+          "handler_rva": 5970928,
+          "name": null
+        },
+        {
+          "selector": 12,
+          "handler_rva": 5971248,
+          "name": null
+        },
+        {
+          "selector": 13,
+          "handler_rva": 5969024,
+          "name": null
+        }
+      ]
+    },
+    {
+      "module": "acc_libcd",
+      "table_rva": 8028320,
+      "count": 35,
+      "entries": [
+        {
+          "selector": 0,
+          "handler_rva": 5982496,
+          "name": null
+        },
+        {
+          "selector": 1,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 2,
+          "handler_rva": 5983024,
+          "name": null
+        },
+        {
+          "selector": 3,
+          "handler_rva": 5983712,
+          "name": null
+        },
+        {
+          "selector": 4,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 5,
+          "handler_rva": 5984480,
+          "name": null
+        },
+        {
+          "selector": 6,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 7,
+          "handler_rva": 5984576,
+          "name": null
+        },
+        {
+          "selector": 8,
+          "handler_rva": 5984880,
+          "name": null
+        },
+        {
+          "selector": 9,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 10,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 11,
+          "handler_rva": 5985264,
+          "name": null
+        },
+        {
+          "selector": 12,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 13,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 14,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 15,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 16,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 17,
+          "handler_rva": 5985536,
+          "name": null
+        },
+        {
+          "selector": 18,
+          "handler_rva": 5985984,
+          "name": null
+        },
+        {
+          "selector": 19,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 20,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 21,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 22,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 23,
+          "handler_rva": 5986064,
+          "name": null
+        },
+        {
+          "selector": 24,
+          "handler_rva": 5987184,
+          "name": null
+        },
+        {
+          "selector": 25,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 26,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 27,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 28,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 29,
+          "handler_rva": 5986144,
+          "name": null
+        },
+        {
+          "selector": 30,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 31,
+          "handler_rva": 5986896,
+          "name": null
+        },
+        {
+          "selector": 32,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 33,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 34,
+          "handler_rva": 5988080,
+          "name": null
+        }
+      ]
+    },
+    {
+      "module": "acc_libc2",
+      "table_rva": 8028656,
+      "count": 18,
+      "entries": [
+        {
+          "selector": 0,
+          "handler_rva": 5990224,
+          "name": null
+        },
+        {
+          "selector": 1,
+          "handler_rva": 5990384,
+          "name": null
+        },
+        {
+          "selector": 2,
+          "handler_rva": 5990512,
+          "name": null
+        },
+        {
+          "selector": 3,
+          "handler_rva": 5990704,
+          "name": null
+        },
+        {
+          "selector": 4,
+          "handler_rva": 5990880,
+          "name": null
+        },
+        {
+          "selector": 5,
+          "handler_rva": 5991104,
+          "name": null
+        },
+        {
+          "selector": 6,
+          "handler_rva": 5991280,
+          "name": null
+        },
+        {
+          "selector": 7,
+          "handler_rva": 5991344,
+          "name": null
+        },
+        {
+          "selector": 8,
+          "handler_rva": 5991488,
+          "name": null
+        },
+        {
+          "selector": 9,
+          "handler_rva": 5991664,
+          "name": null
+        },
+        {
+          "selector": 10,
+          "handler_rva": 5991792,
+          "name": null
+        },
+        {
+          "selector": 11,
+          "handler_rva": 5991600,
+          "name": null
+        },
+        {
+          "selector": 12,
+          "handler_rva": 5992736,
+          "name": null
+        },
+        {
+          "selector": 13,
+          "handler_rva": 5993024,
+          "name": null
+        },
+        {
+          "selector": 14,
+          "handler_rva": 5993232,
+          "name": null
+        },
+        {
+          "selector": 15,
+          "handler_rva": 5993376,
+          "name": null
+        },
+        {
+          "selector": 16,
+          "handler_rva": 5993648,
+          "name": null
+        },
+        {
+          "selector": 17,
+          "handler_rva": 5993696,
+          "name": null
+        }
+      ]
+    },
+    {
+      "module": "acc_kernel",
+      "table_rva": 8029216,
+      "count": 64,
+      "entries": [
+        {
+          "selector": 0,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 1,
+          "handler_rva": 5993840,
+          "name": "kernel_InitHeap"
+        },
+        {
+          "selector": 2,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 3,
+          "handler_rva": 5994592,
+          "name": "_kernel_96_remove"
+        },
+        {
+          "selector": 4,
+          "handler_rva": 5994976,
+          "name": "kernel_ChangeClearPAD"
+        },
+        {
+          "selector": 5,
+          "handler_rva": 5995088,
+          "name": "kernel_ChangeClearRCnt"
+        },
+        {
+          "selector": 6,
+          "handler_rva": 6000176,
+          "name": "kernel_do_ChangeThreadSubFunction"
+        },
+        {
+          "selector": 7,
+          "handler_rva": 6001376,
+          "name": null
+        },
+        {
+          "selector": 8,
+          "handler_rva": 5998368,
+          "name": "kernel_CloseEvent"
+        },
+        {
+          "selector": 9,
+          "handler_rva": 6000320,
+          "name": null
+        },
+        {
+          "selector": 10,
+          "handler_rva": 5998496,
+          "name": null
+        },
+        {
+          "selector": 11,
+          "handler_rva": 5999024,
+          "name": null
+        },
+        {
+          "selector": 12,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 13,
+          "handler_rva": 5999152,
+          "name": "kernel_EnableEvent"
+        },
+        {
+          "selector": 14,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 15,
+          "handler_rva": 5995216,
+          "name": null
+        },
+        {
+          "selector": 16,
+          "handler_rva": 6001744,
+          "name": null
+        },
+        {
+          "selector": 17,
+          "handler_rva": 5995296,
+          "name": "kernel_do_ExitCriticalSection"
+        },
+        {
+          "selector": 18,
+          "handler_rva": 6002208,
+          "name": "kernel_firstfile"
+        },
+        {
+          "selector": 19,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 20,
+          "handler_rva": 5995376,
+          "name": null
+        },
+        {
+          "selector": 21,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 22,
+          "handler_rva": 5995440,
+          "name": null
+        },
+        {
+          "selector": 23,
+          "handler_rva": 5995472,
+          "name": null
+        },
+        {
+          "selector": 24,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 25,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 26,
+          "handler_rva": 5995520,
+          "name": "kernel_HookEntryInt"
+        },
+        {
+          "selector": 27,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 28,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 29,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 30,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 31,
+          "handler_rva": 6003040,
+          "name": null
+        },
+        {
+          "selector": 32,
+          "handler_rva": 6003168,
+          "name": null
+        },
+        {
+          "selector": 33,
+          "handler_rva": 5999296,
+          "name": null
+        },
+        {
+          "selector": 34,
+          "handler_rva": 6000416,
+          "name": null
+        },
+        {
+          "selector": 35,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 36,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 37,
+          "handler_rva": 6003760,
+          "name": null
+        },
+        {
+          "selector": 38,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 39,
+          "handler_rva": 5995616,
+          "name": "kernel_SetDefaultExitFromException"
+        },
+        {
+          "selector": 40,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 41,
+          "handler_rva": 6000704,
+          "name": null
+        },
+        {
+          "selector": 42,
+          "handler_rva": 5995776,
+          "name": "kernel_SetConf"
+        },
+        {
+          "selector": 43,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 44,
+          "handler_rva": 5996864,
+          "name": "kernel_SetMem"
+        },
+        {
+          "selector": 45,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 46,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 47,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 48,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 49,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 50,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 51,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 52,
+          "handler_rva": 5996992,
+          "name": null
+        },
+        {
+          "selector": 53,
+          "handler_rva": 5997024,
+          "name": null
+        },
+        {
+          "selector": 54,
+          "handler_rva": 5997056,
+          "name": "kernel_SysDeqIntRP"
+        },
+        {
+          "selector": 55,
+          "handler_rva": 5997248,
+          "name": "kernel_SysEnqIntRP"
+        },
+        {
+          "selector": 56,
+          "handler_rva": 5999552,
+          "name": null
+        },
+        {
+          "selector": 57,
+          "handler_rva": 5999696,
+          "name": null
+        },
+        {
+          "selector": 58,
+          "handler_rva": 5999904,
+          "name": null
+        },
+        {
+          "selector": 59,
+          "handler_rva": 6004320,
+          "name": null
+        },
+        {
+          "selector": 60,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 61,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 62,
+          "handler_rva": null,
+          "name": null
+        },
+        {
+          "selector": 63,
+          "handler_rva": 6010400,
+          "name": null
+        }
+      ]
+    }
+  ],
+  "integral_reference": {
+    "repository": "FoxdieTeam/mgs_reversing",
+    "commit": "7964de7fd2e9e8276a6307d59fc7a0cdf96aae21",
+    "symbols_sha256": "8f16433ac70035c198b66aa72ca6d8077633bea8681047f0c7f5e9763cd2c0aa"
+  },
+  "boot_snapshots": [
+    {
+      "name": "mgs_r3000_int",
+      "checksum": 2144794119,
+      "snapshot": "system/roms/mgs_integral_disc1-20230407.lz4a",
+      "snapshot_sha256": "592f96f3a0ad7e469fbb7bde2ae365ccd6133a82e656c3b9dd52cbdf5d956370",
+      "ram_sha256": "9ff7989d446350a262ece79cf8d8bf69c77e7d527f879bfd4b510ba3903523e3",
+      "title": "099",
+      "version": "INTEGRAL"
+    },
+    {
+      "name": "mgs_r3000_vr_jp",
+      "checksum": 2149625275,
+      "snapshot": "system/roms/mgs_integral_disc3-20230407.lz4a",
+      "snapshot_sha256": "5225805faf324e8352eeeca63cb4ba9b9599aa5c68335d50d6014aeeb497e8a9",
+      "ram_sha256": "6897edcbc5718772f38650d05fa17422bb13ce13c49c425e8b190b0e5b4239de",
+      "title": "099",
+      "version": "VR-DISK"
+    },
+    {
+      "name": "mgs_r3000_vr_us",
+      "checksum": 2234303586,
+      "snapshot": "system/roms/mgs_vrm-20230407.lz4a",
+      "snapshot_sha256": "31d1ba63b5ccf9625d13e182f0dbb00a149314d6512faaf7c090fa70675655b0",
+      "ram_sha256": "f55f7e85c46deeacd05935a570d2eaa652a36b77e936b36e19a33df3f23a1f3a",
+      "title": "101",
+      "version": ""
+    },
+    {
+      "name": "mgs_r3000_vr_eu",
+      "checksum": 2082211332,
+      "snapshot": "system/roms/mgs_sm-20230408.lz4a",
+      "snapshot_sha256": "dc0b3868e81d8bd5269342cdc53adc6fc7e6251083c427f747b9fa6ac25d0911",
+      "ram_sha256": "4e2a1f86d92549662a20eb1dade134134c3f9106dd5a0aa0a4653b79391dfbe3",
+      "title": "102",
+      "version": ""
+    },
+    {
+      "name": "mgs_r3000_jp",
+      "checksum": 2009656595,
+      "snapshot": "system/roms/mgs_jp_disc1-20230407.lz4a",
+      "snapshot_sha256": "b59097c9777dd654434c21eca6c83c162202093385a0a7f1c93e73e0c01ff137",
+      "ram_sha256": "942669b0f802ad912287ad402d469f2299ac9db0adc2cf8bda7cdb8c9f1c13b8",
+      "title": "980",
+      "version": ""
+    },
+    {
+      "name": "mgs_r3000_us",
+      "checksum": 2986820813,
+      "snapshot": "system/roms/mgs_us_disc1-20230407.lz4a",
+      "snapshot_sha256": "748908802f5cecb4431e1c28b26103747823b81dfd90305cd2daf1a24dfce2b5",
+      "ram_sha256": "6178a123ccfa04df60a457c5f59593c0df7fef611e0b3c85a388b6793290f4b3",
+      "title": "981",
+      "version": ""
+    },
+    {
+      "name": "mgs_r3000_uk",
+      "checksum": 1605728953,
+      "snapshot": "system/roms/mgs_en_disc1-20230407.lz4a",
+      "snapshot_sha256": "ec491155f4096c5dd958f19515e0ffb7a621d8bcbb6b82a21b50d504abdcb04f",
+      "ram_sha256": "889e6ed62aa8958c775edee2a13689383203166a06d7d540f97edb944d411878",
+      "title": "982",
+      "version": ""
+    },
+    {
+      "name": "mgs_r3000_de",
+      "checksum": 1722744453,
+      "snapshot": "system/roms/mgs_de_disc1-20230407.lz4a",
+      "snapshot_sha256": "c857e97f9006c23beef0e402343deb921eb48671ada69c732b9093518a0f5709",
+      "ram_sha256": "8ee8f2cd481f6ff06e876503ba84feca356ad7cf2b99d660a4c40b667ca0cf8b",
+      "title": "983",
+      "version": ""
+    },
+    {
+      "name": "mgs_r3000_fr",
+      "checksum": 1705981437,
+      "snapshot": "system/roms/mgs_fr_disc1-20230407.lz4a",
+      "snapshot_sha256": "48bff7e5d52fd901ca7b7b0b3aec99c0d579ca60bb5dcb392d212d4daccb330a",
+      "ram_sha256": "c8cb38741fd5db2b44428374f538361936001b2796b737f4712d7c96f68275cc",
+      "title": "984",
+      "version": ""
+    },
+    {
+      "name": "mgs_r3000_it",
+      "checksum": 1739514569,
+      "snapshot": "system/roms/mgs_it_disc1-20230407.lz4a",
+      "snapshot_sha256": "13e44a24c5fe2b21afe0b51f8f9c61c2a27571174c478a566b606e777fcaff88",
+      "ram_sha256": "0cae38ccb76ca720e164cd33225ed0df5bff827401659c05c34b57f01ebd7a23",
+      "title": "985",
+      "version": ""
+    },
+    {
+      "name": "mgs_r3000_es",
+      "checksum": 1672617025,
+      "snapshot": "system/roms/mgs_es_disc1-20230407.lz4a",
+      "snapshot_sha256": "0e4d2f82af72139e7b993f3aa734515470d6f090737eb18794307e68fc92815a",
+      "ram_sha256": "693831d38584dc86237a92697add49d2e7329746bd6c238935065ed5e5c20669",
+      "title": "986",
+      "version": ""
+    }
+  ],
+  "bucket_counts": {
+    "animation.motion": 480,
+    "audio.engine": 949,
+    "bootstrap.entry": 22,
+    "bootstrap.main": 22,
+    "cutscene.runtime": 298,
+    "gameplay.collision": 492,
+    "gameplay.control": 129,
+    "input.bridge": 11,
+    "input.polling": 121,
+    "integration.achievements": 42,
+    "integration.disc-change": 8,
+    "integration.load-signal": 22,
+    "integration.stage-bypass": 12,
+    "io.streaming": 5,
+    "rendering.fog": 22,
+    "rendering.geometry": 1934,
+    "rendering.highp-geometry": 44,
+    "rendering.lighting": 653,
+    "rendering.native-pipeline": 38,
+    "rendering.packets": 533,
+    "rendering.texture-bridge": 22,
+    "rendering.textures": 218,
+    "rendering.visibility": 856,
+    "runtime.actors": 92,
+    "runtime.memory": 132,
+    "runtime.tasks": 462,
+    "runtime.utilities": 65,
+    "scripting.variables": 22,
+    "sdk.kernel": 24,
+    "sdk.libc2": 1,
+    "sdk.libcard": 19,
+    "sdk.libcd": 12,
+    "sdk.libetc": 6,
+    "sdk.libgpu": 18,
+    "sdk.libgte": 1,
+    "sdk.libpad": 5,
+    "sdk.libpress": 1,
+    "sdk.libsnd": 1,
+    "sdk.libspu": 6,
+    "ui.bitmap-font": 120,
+    "ui.codec": 123,
+    "ui.controller-glyphs": 22,
+    "ui.font-context": 76,
+    "ui.hd-font": 105,
+    "ui.menu": 58,
+    "ui.radar": 75,
+    "unresolved": 3138
+  },
+  "confidence_counts": {
+    "effect-only": 12,
+    "family": 6207,
+    "source-owned": 995,
+    "tentative": 1165,
+    "unresolved": 3138
+  },
+  "role_counts": {
+    "library": 94,
+    "primary": 11338,
+    "supplemental": 85
+  },
+  "mode_counts": {
+    "native-intervention": 446,
+    "sdk-service": 94,
+    "supplemental-geometry": 22,
+    "translated-block": 10955
+  }
+}

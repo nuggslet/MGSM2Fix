@@ -7,25 +7,22 @@ user's game data; the source checkout does not contain ready-to-install PPFs.
 
 ## Install the collection version
 
-1. Obtain an MGSM2Fix build carrying the patch controls, and the matching
-   `Integral-English-collection.zip`. The controls are in upstream `master`;
-   the current tagged releases predate them, so until the next release use a
-   CI build of `master` or build it yourself. The patch ZIP is never
+1. Obtain MGSM2Fix 4.0 or later, and the matching
+   `Integral-English-collection.zip`. The patch ZIP is never
    distributed — build it from your own game data with [BUILDING.md](BUILDING.md).
 2. Install the ASI loader and the ASI as described in the root
-   [installation instructions](../../README.md#installation). If using CI,
-   its artifact includes the loader. A local ASI build needs a loader installed.
+   [installation instructions](../../README.md#installation).
 3. Extract the patch ZIP's `mods` folder into the Master Collection MGS1 folder.
    Include every `.ppf.json` companion. The package contains both grenade
    texture/text layouts; the loader selects the appropriate one automatically.
-4. Keep `EnglishText`, `IntegralEnglishPatch`, `IntegralVREnglishPatch`, and
+4. Keep `EnglishText`, `IntegralEnglish`, `IntegralVREnglish`, and
    `GrenadeDelayFix` enabled for the default English experience. Keep
    `DisableRAM` and `DisableCDROM` false. Restart after changing patch controls.
 
 The package's README and SHA256SUMS identify its exact contents. Use one complete
 build per disc. Before upgrading, remove the previous package's files using its
 manifest, then extract the new package; retain unrelated mods and your INI.
-Do not combine collection and raw-disc packages or older experimental PPFs.
+Do not combine collection and raw-disc packages or older PPFs.
 To uninstall, remove only the files listed by that package's manifest. Installing
 or removing these text patches does not require deleting saves.
 
@@ -34,10 +31,18 @@ or removing these text patches does not require deleting saves.
 | Control | Effect |
 |---|---|
 | `EnglishText` | Select Integral's existing English language option; separate from PPF selection |
-| `IntegralEnglishPatch` / `IntegralVREnglishPatch` | Enable installed story / VR English assets |
+| `DisableFont` | Select guest bitmap fonts when true; retain packed-bitmap widths when official width-only edits are incompatible |
+| `IntegralEnglish` / `IntegralVREnglish` | Enable installed story / VR English assets |
 | `GrenadeDelayFix` | Correct the displayed delay in briefings and the grenade decal; does not alter gameplay timing |
 | `BrightnessText` | USA story-disc brightness help: `fixed`, `original`, or `collection`; Integral uses its own English option patch |
 | Unlock controls | Optional test aids, off by default; their assets are not part of the English package |
+
+Use `DisableFont=true` for encoding-changing text mods that are incompatible
+with the native HD font lookup. The bitmap path filters source-verified
+official width-only edits that would skew unchanged glyph data, logging each
+affected character and raw offset. This works independently of the Ketchup
+backend; disabling all official CD or RAM patches is not required for this
+font compatibility issue.
 
 If a mission companion is missing or stale, the loader skips that mission PPF
 and reports it in `MGSM2Fix.log`; other VR English screens remain enabled.
@@ -55,8 +60,8 @@ the collection's mods folder.
 [mkimage.py](mkimage.py) writes the patched image from that package, taking the
 disc either from a Redump dump (`--redump`) or from a Master Collection
 installation (`--collection`, which also needs that disc's own executable,
-since the collection zero-fills the extent). Both sources have been measured to
-produce the same image; `PACKAGE-README-raw.txt` covers both.
+since the collection zero-fills the extent). Both sources produce the same image;
+`PACKAGE-README-raw.txt` covers both.
 
 ## Project information
 
@@ -66,5 +71,4 @@ produce the same image; `PACKAGE-README-raw.txt` covers both.
 - [Tool index](SCRIPTS.md)
 - [Technical reference](REFERENCE.md), [history](HISTORY.md), and [credits](CREDITS.md)
 
-The user is seeking gameplay testers. Static validation is not a claim that the
-remaining game flows have been tested.
+Gameplay testing and reports are welcome.

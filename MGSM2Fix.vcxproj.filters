@@ -117,10 +117,13 @@
     <ClCompile Include="src\modules\sqtrace.cpp">
       <Filter>Modules</Filter>
     </ClCompile>
-    <ClCompile Include="src\m2fix\ketchup.cpp">
-      <Filter>M2Fix</Filter>
+    <ClCompile Include="src\ketchup\psx\ketchup.cpp">
+      <Filter>Ketchup\PSX</Filter>
     </ClCompile>
     <ClCompile Include="src\m2fix\m2utils.cpp">
+      <Filter>M2Fix</Filter>
+    </ClCompile>
+    <ClCompile Include="src\m2fix\sq_lifetime_trace.cpp">
       <Filter>M2Fix</Filter>
     </ClCompile>
     <ClCompile Include="src\m2fix\m2config.cpp">
@@ -130,9 +133,6 @@
       <Filter>spdlog</Filter>
     </ClCompile>
     <ClCompile Include="src\extern\spdlog\src\file_sinks.cpp">
-      <Filter>spdlog</Filter>
-    </ClCompile>
-    <ClCompile Include="src\extern\spdlog\src\extern\spdlog.cpp">
       <Filter>spdlog</Filter>
     </ClCompile>
     <ClCompile Include="src\extern\spdlog\src\stdout_sinks.cpp">
@@ -207,6 +207,103 @@
     <ClCompile Include="src\games\mgs1in4.cpp">
       <Filter>Games</Filter>
     </ClCompile>
+    <ClCompile Include="src\modules\mgs1in4_dither.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_dither.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
+    <ClCompile Include="src\modules\psx_reverb.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_hud.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_freecam.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_guest_context.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_first_person.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_frame_interpolation.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_frame_pose.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_render_capture.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_session.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\psx\ketchup_native.cpp">
+      <Filter>Ketchup\PSX</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\psx\ketchup_legacy.cpp">
+      <Filter>Ketchup\PSX</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\core\ketchup_native_bindings.cpp">
+      <Filter>Ketchup\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_gb.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_ds.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_dominus_arcade.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_nes.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_anniversary.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_advance.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_night_strikers.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_contra.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_contra_arcade.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_namco.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_gradius.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_gradius_arcade.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_rayz.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_gdarius.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_gdarius_arcade.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_darius.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_night_strikers_arcade.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\core\ketchup_assets.cpp">
+      <Filter>Ketchup\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\extern\spdlog\src\spdlog.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="resource.h" />
@@ -347,7 +444,13 @@
     <ClInclude Include="src\machines\psx.h">
       <Filter>Machines</Filter>
     </ClInclude>
+    <ClInclude Include="src\machines\psx_gpu_diagnostics.h">
+      <Filter>Machines</Filter>
+    </ClInclude>
     <ClInclude Include="src\games\mgs1.h">
+      <Filter>Games</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\collection.h">
       <Filter>Games</Filter>
     </ClInclude>
     <ClInclude Include="src\modules\analog.h">
@@ -380,8 +483,8 @@
     <ClInclude Include="src\modules\sqhook.h">
       <Filter>Modules</Filter>
     </ClInclude>
-    <ClInclude Include="src\m2fix\ketchup.h">
-      <Filter>M2Fix</Filter>
+    <ClInclude Include="src\ketchup\psx\ketchup.h">
+      <Filter>Ketchup\PSX</Filter>
     </ClInclude>
     <ClInclude Include="src\m2fix\ram_patch.h">
       <Filter>M2Fix</Filter>
@@ -389,8 +492,8 @@
     <ClInclude Include="src\m2fix\patch_range.h">
       <Filter>M2Fix</Filter>
     </ClInclude>
-    <ClInclude Include="src\games\mgs1_patch_options.h">
-      <Filter>M2Fix</Filter>
+    <ClInclude Include="src\games\mgs1\mgs1_patch_options.h">
+      <Filter>Games\MGS1</Filter>
     </ClInclude>
     <ClInclude Include="src\m2fix\m2fix.h">
       <Filter>M2Fix</Filter>
@@ -410,10 +513,16 @@
     <ClInclude Include="src\m2fix\m2utils.h">
       <Filter>M2Fix</Filter>
     </ClInclude>
+    <ClInclude Include="src\m2fix\sq_lifetime_trace.h">
+      <Filter>M2Fix</Filter>
+    </ClInclude>
     <ClInclude Include="src\m2fix\m2config.h">
       <Filter>M2Fix</Filter>
     </ClInclude>
     <ClInclude Include="src\bindings\sqbinary.h">
+      <Filter>Bindings</Filter>
+    </ClInclude>
+    <ClInclude Include="src\bindings\sqjson.h">
       <Filter>Bindings</Filter>
     </ClInclude>
     <ClInclude Include="src\bindings\sqemutask.h">
@@ -779,6 +888,120 @@
     <ClInclude Include="src\games\mgs1in4.h">
       <Filter>Games</Filter>
     </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_dither.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\modules\mgs1in4_dither.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\machines\psx_reverb_fir.h">
+      <Filter>Machines</Filter>
+    </ClInclude>
+    <ClInclude Include="src\modules\psx_reverb.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\modules\dx11_callbacks.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\modules\dx11_diagnostics.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_freecam.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_guest_context.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_session.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_session_state.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_render_capture.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_render_capture_source.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_primitive_precision.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_frame_interpolation.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_frame_math.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_frame_pose.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_frame_timing.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_frame_visibility.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_disc_change.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_pal60.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_first_person.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_official_settings.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_official_textures.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_native.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_disc_session.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_dominus_arcade_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\machines\psx_dither.h">
+      <Filter>Machines</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_radar.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_bar.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_common.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_panel.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_subtitle.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_draw.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_group.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_mapping.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_psx.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\m2fix\sq_dispatch_gate.h">
+      <Filter>M2Fix</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="MGSM2Fix.rc" />
@@ -837,11 +1060,361 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="src\modules\d3d11PixelUpscaler.hlsl">
-      <Filter>Modules</Filter>
-    </FxCompile>
-    <FxCompile Include="src\modules\d3d11VertexUpscaler.hlsl">
-      <Filter>Modules</Filter>
-    </FxCompile>
+    <Filter Include="Games\MGS1">
+      <UniqueIdentifier>{b07f72c3-fc08-4e9c-9374-b7ec48d7e164}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Games\MGS1\Generated">
+      <UniqueIdentifier>{c462d515-9d8f-4e49-95bd-536ef96db41e}</UniqueIdentifier>
+    </Filter>
+    <ClInclude Include="src\games\mgs1\generated\mgs1_brightness.h">
+      <Filter>Games\MGS1\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\generated\mgs1_first_person_generated.h">
+      <Filter>Games\MGS1\Generated</Filter>
+    </ClInclude>
+    <None Include="src\games\mgs1\mgs1_first_person_guest.c">
+      <Filter>Games\MGS1</Filter>
+    </None>
+    <ClInclude Include="src\games\mgs1\mgs1_font.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_freecam_camera.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\generated\mgs1_official_catalogue.h">
+      <Filter>Games\MGS1\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_official_patches.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_primitive_init.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_hud_capture.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Ketchup">
+      <UniqueIdentifier>{72f35b02-0814-4b66-9458-e3c92dc01212}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Ketchup\Backends">
+      <UniqueIdentifier>{e116d0fc-2133-4925-8e77-37610df03af1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Ketchup\Generated">
+      <UniqueIdentifier>{2317f271-47bb-4da9-a3ed-e37e56bf3fef}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Ketchup\Core">
+      <UniqueIdentifier>{f4851ef4-e46c-4d0a-b32e-acb00b243657}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Ketchup\PSX">
+      <UniqueIdentifier>{c3c4147b-096a-4936-a2dd-019a4d3c9dde}</UniqueIdentifier>
+    </Filter>
+    <None Include="src\ketchup\core\ketchup_archive.cpp">
+      <Filter>Ketchup\Core</Filter>
+    </None>
+    <ClInclude Include="src\ketchup\core\ketchup_archive.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_native_bindings.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_advance.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_anniversary.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_bc1.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_contra.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_contra_arcade.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_darius_arcade.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_darius_assets.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_dominus_arcade.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_dominus_glyph.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_dominus_host.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_dominus_registry.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_gb.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_gdarius_arcade.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_gdarius_consumer.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_gradius.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_gradius_arcade.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+<ClInclude Include="src\ketchup\generated\ketchup_native_bindings_gradius_assets.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_mgs1_disc.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_mgs1_division.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_namco1.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_namco2.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_night_arcade.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_night_cartridges.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_rayz_arcade.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_rayz_assets.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_bps.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_cache.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_cdrom.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_checksum.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_copy_image.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_delta.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_disc_view.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_ds_bundle.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_ds_glyph.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_ds_host.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_ds_index.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_ds_text.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_gb_memory.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_gb_traps.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_image.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_inventory.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_layout.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_legacy.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_official_conflicts.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_official_ram.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_output.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_package.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_patch.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_png.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_ppf.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_ppf_write.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_read_proof.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_recipe.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_recipe_types.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_resource_types.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_manifest.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_types.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClCompile Include="src\ketchup\core\ketchup_manifest.cpp">
+      <Filter>Ketchup\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\core\ketchup_package.cpp">
+      <Filter>Ketchup\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\psx\ketchup_package_psx.cpp">
+      <Filter>Ketchup\PSX</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\psx\ketchup_recipe.cpp">
+      <Filter>Ketchup\PSX</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\psx\ketchup_recipe_psx.cpp">
+      <Filter>Ketchup\PSX</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\core\ketchup_cache.cpp">
+      <Filter>Ketchup\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ketchup\backends\ketchup_arcade_regions.cpp">
+      <Filter>Ketchup\Backends</Filter>
+    </ClCompile>
+    <ClInclude Include="src\ketchup\psx\ketchup_resource.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_backend.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_backends.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_cartridge.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_nes_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_cartridge_memory.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_anniversary_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_collection_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_contra_arcade_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_contra_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_namco1_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_namco2_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_gradius_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_gradius_arcade_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_rayz_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_arcade_regions.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_arcade_host.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_assets.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_native_file.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_gdarius_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_darius_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_night_strikers_arcade_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_embedded_image.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_advance_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_night_strikers_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_megacd.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_disk_file.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_cartridge_host.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\backends\ketchup_snes_rom.h">
+      <Filter>Ketchup\Backends</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_sector.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_sha256.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_source.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_stage.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <None Include="src\ketchup\core\ketchup_xdelta.cpp">
+      <Filter>Ketchup\Core</Filter>
+    </None>
   </ItemGroup>
 </Project>

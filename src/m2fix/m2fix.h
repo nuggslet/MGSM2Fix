@@ -20,6 +20,11 @@
 #include "color_correction.hpp"
 
 #include "versionchecker.h"
+#include "ketchup_assets.h"
+
+#include "mgs1.h"
+#include "mgs1in4.h"
+#include "collection.h"
 
 enum class M2System
 {
@@ -172,7 +177,7 @@ public:
         if (M2Fix::DetectGame())
         {
             M2Utils::CreateSteamAppId();
-			
+
             spdlog::info("{} v{} started for {}.",
                 M2Fix::FixName(),
                 M2Fix::FixVersion(),
@@ -183,9 +188,10 @@ public:
             if (M2Config::bConsole) M2Fix::Console();
 
             SetProcessDPIAware(); // fixes window size when launched through vs debug when DPI scaling is > 100%
-				
+
             EPI::LoadInstance();
             SQHook<>::LoadInstance();
+            Ketchup::Assets::Load();
 
             static DX11 dx11;
             DX11::LoadInstance(&dx11);
@@ -338,13 +344,12 @@ public:
 
     static bool DetectGame()
     {
-        auto & hook = M2Hook::GetInstance();
-        spdlog::info("[Module] Name: {}", hook.ModuleName());
-        spdlog::info("[Module] Path: {}", hook.ModulePath());
-        spdlog::info("[Module] Address: {}", hook.ModuleAddress());
+        spdlog::info("[Module] Name: {}", M2Hook::GetInstance().ModuleName());
+        spdlog::info("[Module] Path: {}", M2Hook::GetInstance().ModulePath());
+        spdlog::info("[Module] Address: {}", M2Hook::GetInstance().ModuleAddress());
         spdlog::info("[Module] Timestamp: {} ({})",
-            hook.ModuleVersion(),
-            hook.ModuleTimestamp()
+            M2Hook::GetInstance().ModuleVersion(),
+            M2Hook::GetInstance().ModuleTimestamp()
         );
         spdlog::info("----------");
 
@@ -354,7 +359,7 @@ public:
         );
         for (auto & [type, info] : M2Fix::GetInstance().m_kGames)
         {
-            std::string module = hook.ModuleName();
+            std::string module = M2Hook::GetInstance().ModuleName();
             if (!info.module.empty() && module != info.module) {
                 continue;
             }
@@ -463,21 +468,21 @@ private:
     static constexpr std::string_view m_sConfigFile = FIX_NAME ".ini";
 
     std::multimap<M2FixGame, M2FixInfo> m_kGames = {
-        { M2FixGame::MGS1,               { 2131630, "MGS1",                         "METAL GEAR SOLID.exe",      "",                   MGS1::GetInstance()    } },
-        { M2FixGame::MGS1in4,            { 2492670, "",                             "mgs1.exe",                  "METAL GEAR SOLID 4", MGS1in4::GetInstance() } },
-        { M2FixGame::MGSR,               { 2306740, "MGSBC",                        "MGS MC1 Bonus Content.exe", "",                   M2Game::GetInstance()  } },
-        { M2FixGame::MGSGB,              { 3036720, "MGSBC",                        "MGS MC2 Bonus Content.exe", "",                   M2Game::GetInstance()  } },
-        { M2FixGame::Contra,             { 1018020, "CONTRACOLLECTION",             "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::Dracula,            { 1018010, "CASTLEVANIACOLLECTION",        "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::DraculaAdvance,     { 1552550, "CASTLEVANIAADVANCECOLLECTION", "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::DraculaDominus,     { 2369900, "CASTLEVANIADOMINUSCOLLECTION", "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::Ray,                { 2478020, "RAC",                          "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::Darius,             { 1638330, "DariusCozmicCollection",       "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::Darius101,          { 1640160, "GDarius",                      "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::Gradius,            { 2897590, "GRADIUSORIGINCOLLECTION",      "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::NightStrikers,      { 3099790, "OPERATIONNIGHTSTRIKERS",       "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::NMA1,               { 1250250, "NAMCOMUSEUMARC1",              "",                          "",                   M2Game::GetInstance()  } },
-        { M2FixGame::NMA2,               { 1254620, "NAMCOMUSEUMARC2",              "",                          "",                   M2Game::GetInstance()  } },
+        { M2FixGame::MGS1,               { 2131630, "MGS1",                         "METAL GEAR SOLID.exe",      "",                   MGS1::GetInstance()                       } },
+        { M2FixGame::MGS1in4,            { 2492670, "",                             "mgs1.exe",                  "METAL GEAR SOLID 4", MGS1in4::GetInstance()                    } },
+        { M2FixGame::MGSR,               { 2306740, "MGSBC",                        "MGS MC1 Bonus Content.exe", "",                   Collection::MGSR::GetInstance()           } },
+        { M2FixGame::MGSGB,              { 3036720, "MGSBC",                        "MGS MC2 Bonus Content.exe", "",                   Collection::MGSGB::GetInstance()          } },
+        { M2FixGame::Contra,             { 1018020, "CONTRACOLLECTION",             "",                          "",                   Collection::Contra::GetInstance()         } },
+        { M2FixGame::Dracula,            { 1018010, "CASTLEVANIACOLLECTION",        "",                          "",                   Collection::Dracula::GetInstance()        } },
+        { M2FixGame::DraculaAdvance,     { 1552550, "CASTLEVANIAADVANCECOLLECTION", "",                          "",                   Collection::DraculaAdvance::GetInstance() } },
+        { M2FixGame::DraculaDominus,     { 2369900, "CASTLEVANIADOMINUSCOLLECTION", "",                          "",                   Collection::DraculaDominus::GetInstance() } },
+        { M2FixGame::Ray,                { 2478020, "RAC",                          "",                          "",                   Collection::Ray::GetInstance()            } },
+        { M2FixGame::Darius,             { 1638330, "DariusCozmicCollection",       "",                          "",                   Collection::Darius::GetInstance()         } },
+        { M2FixGame::Darius101,          { 1640160, "GDarius",                      "",                          "",                   Collection::Darius101::GetInstance()      } },
+        { M2FixGame::Gradius,            { 2897590, "GRADIUSORIGINCOLLECTION",      "",                          "",                   Collection::Gradius::GetInstance()        } },
+        { M2FixGame::NightStrikers,      { 3099790, "OPERATIONNIGHTSTRIKERS",       "",                          "",                   Collection::NightStrikers::GetInstance()  } },
+        { M2FixGame::NMA1,               { 1250250, "NAMCOMUSEUMARC1",              "",                          "",                   Collection::NMA1::GetInstance()           } },
+        { M2FixGame::NMA2,               { 1254620, "NAMCOMUSEUMARC2",              "",                          "",                   Collection::NMA2::GetInstance()           } },
     };
 
     static inline M2FixInfo *m_kGame;

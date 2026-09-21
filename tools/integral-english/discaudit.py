@@ -28,11 +28,9 @@ Shift-JIS.
 import re, sys, os
 sys.path.insert(0, os.path.abspath('.'))
 from iso import Disc
-from portio import INTEGRAL_IMAGES, USA_IMAGES, USA_VR_IMAGE
+from m2archive import rom_location
 from workdir import GAME
 
-JP = GAME + '/windata/dlc/dlc_japan.bin'
-ALL = GAME + '/windata/alldata.bin'
 EN_PAT = re.compile(rb'[A-Za-z][ -~]{15,}')
 JP_PAT = re.compile(rb'(?:[\x81\x82][\x00-\xff]){8,}')
 SAMPLE = 24 * 1024 * 1024          # probe at most this much of a huge file
@@ -58,11 +56,15 @@ def probe(im, lba, size):
     jp = JP_PAT.findall(d)
     return len(en), sum(len(x) for x in en), len(jp), sum(len(x) for x in jp), n
 
-sets = [('Integral d1', JP, INTEGRAL_IMAGES[0]), ('Integral d2', JP, INTEGRAL_IMAGES[1]),
-        ('Integral VR', JP, 0x57592000), ('USA d1', ALL, USA_IMAGES[0]),
-        ('USA d2', ALL, USA_IMAGES[1]), ('USA VR', ALL, USA_VR_IMAGE)]
+sets = [('Integral d1', 'INTEGRAL_DISC1-washed.bin'),
+        ('Integral d2', 'INTEGRAL_DISC2-washed.bin'),
+        ('Integral VR', 'INTEGRAL_DISC3-washed.bin'),
+        ('USA d1', 'MGS_US_DISC1-washed.bin'),
+        ('USA d2', 'MGS_US_DISC2-washed.bin'),
+        ('USA VR', 'mgs-vr-missions-ripped-washed.bin')]
 tables = {}
-for tag, c, b in sets:
+for tag, rom in sets:
+    c, b, _ = rom_location(rom)
     f, im = listing(c, b)
     if f is None:
         print('%-12s could not be opened at 0x%X' % (tag, b)); continue

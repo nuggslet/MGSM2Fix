@@ -1,5 +1,4 @@
 #pragma once
-
 #include "safetyhook.hpp"
 #include "TypeTraits.h"
 using namespace StdExt;
@@ -69,4 +68,3 @@ using json = nlohmann::json;
 
 #include <wrl/client.h>
 using Microsoft::WRL::ComPtr;
-

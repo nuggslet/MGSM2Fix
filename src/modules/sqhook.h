@@ -1,7 +1,9 @@
 #pragma once
+#include "ketchup_official_ram.h"
 
 #include "m2fixbase.h"
-#include "../m2fix/patch_range.h"
+#include "patch_range.h"
+#include "sq_dispatch_gate.h"
 
 #include "sqhelper.h"
 
@@ -9,6 +11,9 @@
 #include "sqdbgserver.h"
 
 #include "sqsystemprof.h"
+#include "sqresource.h"
+
+#include <memory>
 
 template <Squirk Q>
 class M2FixData
@@ -27,6 +32,7 @@ public:
     std::string src;
     unsigned line;
     std::string func;
+    SQReturnGate returns;
 };
 
 template <Squirk Q = Squirk::Standard>
@@ -48,6 +54,7 @@ public:
     virtual void Load() override;
 
     static void Command();
+    static void Shutdown(SQSharedState<Q> *sharedState);
 
     static void HookFunction(HSQUIRRELVM<Q> v, const SQChar *func, SQFUNCTION<Q> hook, HSQOBJECT<Q> *obj = nullptr);
     static void HookMethod(HSQUIRRELVM<Q> v, const SQChar *name, const SQChar *func, SQFUNCTION<Q> hook, HSQOBJECT<Q> *obj = nullptr);
@@ -62,7 +69,6 @@ public:
     static void SetPatchWatch(unsigned title, std::string version, unsigned disk,
         uint64_t start, uint64_t end, std::string label);
     static void SetPatchDataBlacklist(std::vector<unsigned char> data);
-    static void SetTextureWhitelist(unsigned int data);
 
     static bool IsCdRomShellOpen()
     {
@@ -112,6 +118,8 @@ private:
     static SQInteger SQReturn_set_game_regionTag(HSQUIRRELVM<Q> v);
     static SQInteger SQReturn_util_get_memory_define_table(HSQUIRRELVM<Q> v);
     static SQInteger SQCall_util_load_script(HSQUIRRELVM<Q> v);
+    static SQInteger SQCall_setDefaultPatch_MGS(HSQUIRRELVM<Q> v);
+    static SQInteger SQReturn_setDefaultPatch_MGS(HSQUIRRELVM<Q> v);
     static SQInteger SQReturn_util_load_script(HSQUIRRELVM<Q> v);
     static SQInteger SQReturn_constructor(HSQUIRRELVM<Q> v);
     static SQInteger SQLoadScript_pause_main_mgs(HSQUIRRELVM<Q> v);
@@ -121,6 +129,7 @@ private:
     static SQInteger _SQ_MenuModePauseMgsOptionScreen_is_highp(HSQUIRRELVM<Q> v);
     static SQInteger _SQReturn_get_disk_path(HSQUIRRELVM<Q> v);
     static SQInteger _SQReturn_set_disk_patch(HSQUIRRELVM<Q> v);
+    static void RecomposeDiscPatches(HSQUIRRELVM<Q> v);
 
     static SQInteger SQReturn_util_get_multimonitor_screen_bounds(HSQUIRRELVM<Q> v);
     static SQInteger _SQReturn_setting_screen_set_parameter_auto_size(HSQUIRRELVM<Q> v);
@@ -147,8 +156,15 @@ private:
     static SQInteger SQNative_setDotmatrix(HSQUIRRELVM<Q> v);
     static SQInteger SQNative_entryTexturePatch(HSQUIRRELVM<Q> v);
     static SQInteger SQNative_releaseTexturePatch(HSQUIRRELVM<Q> v);
+    static SQInteger SQNative_find(HSQUIRRELVM<Q> v, SQFUNCTION<Q> original);
 
 private:
+    static inline SQDispatchGate DispatchGate;
+    static inline Ketchup::OfficialRamCapture OfficialRam;
+    // Each resource holds references owned by the game's script state and is
+    // released by Shutdown while that state is alive. At process exit the game
+    // has already freed it, so the map is never destroyed.
+    static inline auto &Resources = *new std::map<SQSharedState<Q> *, std::unique_ptr<SQResource<Q>>>;
     static inline HSQREMOTEDBG<Q> DBG = nullptr;
     static inline std::vector<std::string> FileBlacklist = {};
     // Half-open disc-image ranges. Filters by where a patch writes rather than
@@ -168,7 +184,6 @@ private:
     typedef struct { PatchRange range; std::string version, label; } PatchWatch;
     static inline std::vector<PatchWatch> PatchWatches = {};
     static inline std::vector<std::vector<unsigned char>> DataBlacklist = {};
-    static inline std::vector<unsigned int> TextureWhitelist = {};
     static inline unsigned int ThreadCount           = 0;
     static inline unsigned int InitializeFinishCount = 0;
     static inline unsigned int ScreenWidth  = 0;

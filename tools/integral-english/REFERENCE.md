@@ -94,7 +94,7 @@ extracted executable is needed.
 
 **INI controls (2026-09-11):** deploy with `py vr_grenade.py --deploy` to
 install both collection layouts and their `.ppf.json` companions. Ketchup chooses
-Japanese or English at startup using `[Patches] IntegralVREnglishPatch` and the
+Japanese or English at startup using `[Patches] IntegralVREnglish` and the
 presence of the mission PPF. `[Patches] GrenadeDelayFix = false` skips both
 texture variants and restores the five English briefing digits to 5 while
 loading the mission PPF. True uses the corrected decal and 4 in either language.
@@ -170,13 +170,13 @@ game data. Restart the game after changing them. Keep the supplied filenames.
 
 | Section | Setting | Default | Scope |
 |---|---|---|---|
-| Patches | `IntegralEnglishPatch` | true | All known main-game `en_*` families on both Integral discs |
-| Patches | `IntegralVREnglishPatch` | true | All eight Integral VR English families |
+| Patches | `IntegralEnglish` | true | All known main-game `en_*` families on both Integral discs |
+| Patches | `IntegralVREnglish` | true | All eight Integral VR English families |
 | Patches | `GrenadeDelayFix` | true | Grenade decal and all five briefing copies; auto-selects Japanese/English |
-| Game | `UnlockVRMissions` | false | Integral and USA VR mission unlock PPFs |
-| Game | `UnlockVRExtras` | false | Integral VR EXTRA menu unlock PPF |
-| Game | `UnlockVRMovies` | false | Integral VR movie unlock PPF |
-| Game | `UnlockTitleBonuses` | false | Integral and USA title bonuses on both story discs |
+| Cheats | `UnlockVRMissions` | false | Integral and USA VR mission unlock PPFs |
+| Cheats | `UnlockVRExtras` | false | Integral VR EXTRA menu unlock PPF |
+| Cheats | `UnlockVRMovies` | false | Integral VR movie unlock PPF |
+| Cheats | `UnlockTitleBonuses` | false | Integral and USA title bonuses on both story discs |
 
 `EnglishText` still selects Integral's own language bit; it is not the English
 PPF master switch. `UnlockBriefing` remains a separate existing control. All
@@ -186,14 +186,14 @@ but skipped until enabled; copies parked earlier remain available as backups.
 Disabling an unlock does not erase progress already stored in a save.
 
 If Integral's title-screen BRIEFING items remain unlocked with these four
-controls off, check `[Game] UnlockBriefing` in the active game INI. Set it to
+controls off, check `[Cheats] UnlockBriefing` in the active game INI. Set it to
 false and fully restart the game. On 2026-09-11 this separate setting was still
 true from testing; turning it off fixed the menu, as confirmed by the user,
 without editing a save. It is now false in the installed INI. A game started
 while it was true can retain those flags in its save; the switch does not erase
 saved progress.
 
-`src/games/mgs1_patch_options.h` contains the exact filename/title/version/disc
+`src/games/mgs1/mgs1_patch_options.h` contains the exact filename/title/version/disc
 mapping and the tested loading plan. Unknown patch families remain untouched.
 The new config fields are read/logged by `m2config.cpp`; Ketchup applies the
 selected files and any validated per-byte overrides. The two grenade language
@@ -3066,9 +3066,6 @@ standing and is itself unattributed.
   apply the deployed PPF first, or the comparison is meaningless; and the
   three `addiu sp` function pointers at 0x6E0–0x6E8 decode as "text" and look
   like misses — they are code, the documented camsave trap.
-- **`[Patches] PreserveConfiguration` catching a real stale write.** Three clean
-  runs; the race it guards is intermittent and has not been caught in the act.
-  See `UPSTREAM.md`.
 
 ## Briefing menu (`brf` stage)
 
@@ -3938,7 +3935,7 @@ live RAM in both games: Integral `0xB4D88 - 0x10C0 = 0xB3CC8`, USA
 MGSM2Fix's `GetRamValue`/`SetRamValue` take **RAM offsets**, not KSEG0 addresses
 (the memory defines log as `0xb4d9d`; Ketchup's `PSX_ImageBase` is `0x10000`).
 
-**`[Game] UnlockBriefing = true`** (MGSM2Fix, `src/mgs1.cpp`) holds all sixteen
+**`[Cheats] UnlockBriefing = true`** (MGSM2Fix, `src/mgs1.cpp`) holds all sixteen
 flags set while the scene name is `title` or `brf`, and never otherwise —
 var_buf is the live game's flag memory once a stage runs. Relies on the brf
 stage's init not carrying `-v` (which would zero var_buf on entry, ahead of any
@@ -3963,7 +3960,7 @@ those states are ever needed, the honest lever is a cleared save (rank 6) plus
 photo and VR saves; the cheap one is a PPF on the `title` overlay forcing the
 scan's results.
 
-## Give items (test aid): `[Game] GiveItems`
+## Give items (test aid): `[Cheats] GiveItems`
 
 Added 2026-09-04 so disc 2, a Mei Ling save and the PHOTO ALBUM could all be
 tested from one stage-select start instead of a playthrough: the Camera is
@@ -4130,19 +4127,9 @@ change it) and its first reads, each with the Squirrel call stack; and
 the option screen being the only place the player can change it, a change seen
 there is followed instead. The intro pages are untouched by any of it.
 
-The general fix is **`[Patches] PreserveConfiguration`** (default on, every MGS1
-version): at the collection's `getRamValue` of the word MGSM2Fix notes what it
-is about to read; at its `setRamValue` it re-reads the word as the game has it
-by then and rewrites the collection's argument in place to carry only the bits
-the collection actually changed (`(now & ~changed) | (value & changed)`), so
-the button-type enforcement survives and every other setting the game wrote in
-between survives too. It logs `Preserved GM_Configuration` when it had to
-intervene. The word's address is `scene_name + 0x14` (linkvarbuf is 0x10 above
-variable.c's `stage_name`, GM_Configuration is linkvarbuf[2]); a version where
-that did not hold would never see a collection write at that address and would
-be left alone. The EnglishText guard stays as a second layer for the language
-bit. This fix is not Integral-specific and is tracked for a separate upstream
-pull request in `UPSTREAM.md`.
+A general `[Patches] PreserveConfiguration` merge of the collection's rewrite
+was tried and removed in 4.0 as unnecessary: the race it guarded was never
+observed. The EnglishText guard covers the language bit.
 
 Also visible in that log: `Set the sixteen briefing flags (… write 3, scene
 "title")` immediately after the 1P `start -v`. UnlockBriefing re-sets the flags
@@ -4800,7 +4787,7 @@ table does not tell you which string is drawn.**
 
 **All six are now confirmed on screen.** The four ordinary ones were read
 against USA in the 34-pair comparison; the two conditional ones were photographed
-on 2026-09-07 once `[Game] GiveItems` made them reachable regardless of
+on 2026-09-07 once `[Cheats] GiveItems` made them reachable regardless of
 difficulty (`HANDOFF-ARCHIVE.md` §5.7):
 
 * the Mine Detector on HARD, drawing USA's three lines - `《Mine Detector》` /

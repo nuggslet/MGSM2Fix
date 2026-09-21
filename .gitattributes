@@ -69,3 +69,7 @@
 # files out. Never let git touch a patch's line endings.
 *.patch -text
 *.diff -text
+
+# The catalogue manifests checksum these CSVs byte for byte, so keep them LF
+# on every checkout regardless of core.autocrlf.
+docs/MGS1-*.csv text eol=lf

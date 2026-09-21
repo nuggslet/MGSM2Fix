@@ -5,8 +5,11 @@ The builder writes only into a new output directory. Gameplay testing is separat
 
 ## Prerequisites
 
-- Master Collection MGS1 with Integral DLC: `windata/alldata.bin` and
-  `windata/dlc/dlc_japan.bin`.
+- Master Collection MGS1 with Integral and USA story/VR images installed.
+  Keep each `.bin` archive's companion `.psb.m` index. ROMs are found by name
+  in the archive indices, not fixed offsets: depending on the installation's
+  region, USA images may be in `windata/alldata.bin` or
+  `windata/dlc/dlc_usa.bin`. Integral uses `windata/dlc/dlc_japan.bin`.
 - Five retail executables in one directory: `int1.exe`, `int2.exe`, `us1.exe`,
   `us2.exe`, and `vrus.exe` (USA VR `SLUS-00957`). The collection's zero-filled
   ISO executable extents are not usable substitutes.
@@ -32,6 +35,13 @@ Supported executable SHA-256 values:
 
 The Integral VR executable is built from the decomp and verified against the
 hash in `rebuild.py`. All supplied executables are checked before compilation.
+The repository's `roms/*.xdelta` restoration patches can recover retail images
+from the corresponding installed washed ROM members. Apply them locally with
+xdelta3's checksum verification enabled, then extract the PS-X executables.
+Do not substitute another region or disable checksums to bypass a mismatch.
+The collection's USA story images restore Rev 0, whereas this port's text
+donor is Rev 1; supply its supported executable separately. The restored
+Integral story and USA VR executables match the hashes above.
 
 ## Configure paths
 
@@ -50,6 +60,9 @@ py workdir.py
 Replace these examples with existing local directories. The SDK defaults to
 `<decomp>/../psyq`; use `--psyq` otherwise. Output must be a fresh path without
 spaces and at most 65 characters because of the PSY-Q toolchain.
+On Windows, use native Windows Git for the pinned-commit check. An MSYS Git
+launched from Windows Python can alter `7964de7^{commit}`; if necessary prepend
+`C:\Program Files\Git\cmd` to `PATH` for the build.
 
 ## Build assets
 
@@ -65,14 +78,70 @@ for raw builds. It does not certify the state of arbitrary additional mods.
 
 The collection package includes both grenade layouts built against its own
 mission PPF. No installed mission PPF is used as a build input. JSON companions
-are generated from the packaged bytes. English patch ownership is checked;
-grenade addons are alternatives and must not be applied together.
+are generated from the packaged bytes. Each story disc folder and the VR folder
+also contains `ketchup-legacy.json`, declaring the ordered English group with
+SHA-256-pinned members. The VR group includes the optional English grenade addon;
+disabled members need not be selected. English patch ownership is checked;
+grenade addons are alternatives and must not be applied together. Raw builds do
+not emit these collection manifests.
 
 Outputs are `Integral-English-<variant>.zip`, `package/`, `build-report.json`,
 logs, and retained inputs. The generated package README lists the actual PPFs
 and counts; SHA256SUMS covers the packaged files including JSON companions.
 The report records input, source and SDK hashes. Build environment details can
 make ZIP hashes differ even when effective patch bytes are equal.
+`requirements.txt` also includes Jinja2, required by the pinned decomp's linker
+command-file generator; preflight checks it before creating the output.
+
+### Collection disc-change compatibility
+
+Collection builds require a runtime implementing the opt-in
+[MGS1 disc-change handshake](../../docs/dev/MGS1-disc-change-handshake.md), with
+either Ketchup backend. The rebuilt `abst` actor publishes its own state address
+instead of relying on the collection accelerator's original function PC and
+heap address. It waits for an idle command word and keeps that state alive until
+acknowledgement. The separate story `change` overlay is untouched.
+
+`ABST_MC_DISC_CHANGE` and `OPTION_MC_CONTROL_SETTINGS` are enabled together for
+collection builds and disabled for raw builds. The report records these values
+and the shared protocol header's hash. Raw builds retain the original logo and
+disc-change flow and never publish a collection request. This protocol is
+opt-in; it does not repair older binary-only mods automatically.
+
+### Native composition with other mods
+
+Keep all ten story English PPFs per disc and their matching
+`ketchup-legacy.json`. The native importer loads this declared ordered group:
+earlier edits to old stage allocations may be superseded by later relocations
+into `DUMMY3M.DAT`. It composes the final live resources with other mods, not the
+intermediate English steps as independent mods. No filenames receive an
+implicit grouping privilege. Genuine conflicts between independent mods still
+reject the transaction.
+
+When upgrading an older collection package, install manifests generated from
+those exact PPF bytes beside the story and VR sets. Do not copy a manifest for
+another build: a stale selected-member hash rejects composition. This metadata
+migration does not require changing any PPF payload. Preserve the older package
+artifact instead of updating it in place.
+
+Use MGSM2Fix 4.0 or later with `[Ketchup] Enabled=true`,
+`EnglishText=true` and `IntegralEnglish=true`. Preserve the native
+DisableRAM/CDROM/Font settings of the working installation when replacing
+the third-party translation. Select only one representation of each mod, and disable the translation
+before installing English. Do not install an offline combined PPF alongside
+its original inputs.
+
+For offline inspection, the importer also loads adjacent group manifests.
+Alternatively, `ketchup_prepare_stage.exe --legacy-group integral-english`
+assigns subsequent `--legacy` PPFs to the ordered family. Supply them in filename
+order, after any independent mod xdelta; `--legacy-group -` returns subsequent
+inputs to independent mode. Grouped xdelta inputs are rejected. Group identity,
+member order and byte overrides are included in the native cache key, while
+independent-mod order does not affect it. The generic importer supports the
+verified regional MGS1 profiles, not just Integral. Its official-patch priority,
+RAM safety limits and current validation are described in
+[Ketchup v2 verification](../../docs/dev/Ketchup-v2-verification.md).
+Gameplay testing remains separate.
 
 ## Build the ASI and run tests
 
@@ -97,8 +166,9 @@ py verify_patch_options.py ../../x64/tests/patch_options.exe C:/mgs-build/collec
 py rawdisc.py C:/mgs-build/raw/package
 ```
 
-Native tests cover synthetic patch selection/metadata, scoped ranges and RAM
-repair without game data. The real-data verifier checks all English/grenade
+Native tests cover synthetic patch selection/metadata, scoped ranges and the
+runtime's shared [RAM normalization/repair helpers](../../src/m2fix/ram_patch.h)
+without game data. The real-data verifier checks all English/grenade
 plans against the original VR stages. Optional unlock selection is tested when
 those assets are supplied. CI runs the data-free checks and gates publication
 on their success.

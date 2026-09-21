@@ -12,8 +12,9 @@ import json
 import re
 import struct
 from iso import Disc
-from portio import (INTEGRAL_IMAGES, USA_IMAGES, USA_VR_IMAGE, entries, stage,
+from portio import (INTEGRAL_IMAGES, entries, stage,
                     read_ppf, sha256)
+from m2archive import open_rom
 from workdir import GAME, WORK
 
 
@@ -199,17 +200,17 @@ def main():
         parser.error('Cannot find the Master Collection MGS1 directory; '
                       'pass --game, or set INTEGRAL_ENGLISH_GAME (see workdir.py).')
     japan = args.game/'windata/dlc/dlc_japan.bin'
-    usa = args.game/'windata/alldata.bin'
     vr = find_vr(japan)
     report = dict(method='candidate inventory; no reachability or translation inferred',
                   integral_vr_base=hex(vr),save_titles=save_titles(args.executables),discs={})
-    sets = [('disc1',INTEGRAL_IMAGES[0],USA_IMAGES[0],'INTEGRAL/INTEGRAL/0',0x800C3208,0x800C5968),
-            ('disc2',INTEGRAL_IMAGES[1],USA_IMAGES[1],'INTEGRAL/INTEGRAL/1',0x800C3208,0x800C5968),
-            ('vr',vr,USA_VR_IMAGE,'INTEGRAL/VR-DISK',None,None)]
-    for name,ib,ub,folder,ibase,ubase in sets:
+    sets = [('disc1',INTEGRAL_IMAGES[0],'MGS_US_DISC1-washed.bin','INTEGRAL/INTEGRAL/0',0x800C3208,0x800C5968),
+            ('disc2',INTEGRAL_IMAGES[1],'MGS_US_DISC2-washed.bin','INTEGRAL/INTEGRAL/1',0x800C3208,0x800C5968),
+            ('vr',vr,'mgs-vr-missions-ripped-washed.bin','INTEGRAL/VR-DISK',None,None)]
+    for name,ib,rom,folder,ibase,ubase in sets:
         ipaths = sorted((args.game/'mods'/folder).glob('*.ppf'))
-        images = [Disc(japan,ib),Disc(usa,ub)]
+        images = [open_rom(rom,args.game)]
         try:
+            images.insert(0,Disc(japan,ib))
             # VR overlay bases are not established here; report GCL coverage
             # and leave references explicitly unscanned instead of guessing.
             i,ie = inventory(images[0],ipaths,ibase)

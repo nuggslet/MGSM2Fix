@@ -30,5 +30,6 @@ private:
 #else
 	static const char * __fastcall GetCfgValue(uintptr_t *ctx, uintptr_t _EDX, const M2InteropString id, int index);
 	static int __fastcall GetCfgValueEx(uintptr_t *ctx, uintptr_t _EDX, const M2InteropString *id);
+	static int __fastcall GetCfgValueExImpl(uintptr_t *ctx, uintptr_t _EDX, const M2InteropString *id);
 #endif
 };

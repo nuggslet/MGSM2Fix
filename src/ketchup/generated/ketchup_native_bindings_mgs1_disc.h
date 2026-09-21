@@ -1,0 +1,27 @@
+#pragma once
+
+#include "ketchup_native_bindings.h"
+#include <array>
+
+// Generated from local instruction contracts, not executable identities.
+namespace Ketchup::NativeBindings::Profiles
+{
+namespace MGS1Disc
+{
+    inline constexpr std::array fixups_2B1A0 {Fixup {23, 4, Fixup::Kind::Address}, Fixup {48, 4, Fixup::Kind::Address}, Fixup {108, 4, Fixup::Kind::Address}, Fixup {305, 4, Fixup::Kind::Address}, Fixup {316, 4, Fixup::Kind::Address}, Fixup {388, 4, Fixup::Kind::Address}, Fixup {458, 4, Fixup::Kind::Address}, Fixup {566, 4, Fixup::Kind::Address}, Fixup {681, 4, Fixup::Kind::Address}, Fixup {690, 4, Fixup::Kind::Address}, Fixup {775, 4, Fixup::Kind::Address}, Fixup {804, 4, Fixup::Kind::Address}};
+    inline constexpr std::array fixups_2A4E0 {Fixup {23, 4, Fixup::Kind::Address}, Fixup {69, 4, Fixup::Kind::Address}, Fixup {107, 4, Fixup::Kind::Address}, Fixup {179, 4, Fixup::Kind::Address}, Fixup {248, 4, Fixup::Kind::Address}, Fixup {307, 4, Fixup::Kind::Address}, Fixup {329, 4, Fixup::Kind::Address}, Fixup {441, 4, Fixup::Kind::Address}, Fixup {463, 4, Fixup::Kind::Address}, Fixup {521, 4, Fixup::Kind::Address}, Fixup {533, 4, Fixup::Kind::Address}, Fixup {558, 4, Fixup::Kind::Address}, Fixup {568, 4, Fixup::Kind::Address}, Fixup {581, 4, Fixup::Kind::Address}, Fixup {601, 4, Fixup::Kind::Address}, Fixup {739, 4, Fixup::Kind::Address}, Fixup {758, 4, Fixup::Kind::Address}, Fixup {771, 4, Fixup::Kind::Address}, Fixup {800, 4, Fixup::Kind::Address}};
+    inline constexpr std::array fixups_2B730 {Fixup {66, 4, Fixup::Kind::Address}, Fixup {83, 4, Fixup::Kind::Address}};
+    inline constexpr std::array fixups_2B0D0 {Fixup {29, 4, Fixup::Kind::Address}, Fixup {42, 4, Fixup::Kind::Address}, Fixup {73, 4, Fixup::Kind::Address}, Fixup {98, 4, Fixup::Kind::Address}, Fixup {110, 4, Fixup::Kind::Address}, Fixup {119, 4, Fixup::Kind::Address}, Fixup {128, 4, Fixup::Kind::Address}, Fixup {135, 4, Fixup::Kind::Address}, Fixup {146, 4, Fixup::Kind::Address}, Fixup {165, 4, Fixup::Kind::Address}};
+    inline constexpr std::array fixups_2B7D0 {Fixup {37, 4, Fixup::Kind::Address}, Fixup {199, 4, Fixup::Kind::Address}};
+    inline constexpr std::array fixups_687AA0 {Fixup {39, 4, Fixup::Kind::Address}, Fixup {77, 4, Fixup::Kind::Address}, Fixup {94, 4, Fixup::Kind::Address}, Fixup {137, 4, Fixup::Kind::Address}, Fixup {144, 4, Fixup::Kind::Address}, Fixup {236, 4, Fixup::Kind::Address}, Fixup {350, 4, Fixup::Kind::Address}, Fixup {409, 4, Fixup::Kind::Address}, Fixup {434, 4, Fixup::Kind::Address}, Fixup {542, 4, Fixup::Kind::Address}, Fixup {634, 4, Fixup::Kind::Address}, Fixup {705, 4, Fixup::Kind::Address}, Fixup {769, 4, Fixup::Kind::Address}, Fixup {836, 4, Fixup::Kind::Address}, Fixup {871, 4, Fixup::Kind::Address}, Fixup {971, 4, Fixup::Kind::Address}, Fixup {977, 4, Fixup::Kind::Address}, Fixup {989, 4, Fixup::Kind::Address}, Fixup {1061, 4, Fixup::Kind::Address}, Fixup {1091, 4, Fixup::Kind::Address}, Fixup {1107, 4, Fixup::Kind::Address}, Fixup {1115, 4, Fixup::Kind::Address}, Fixup {1151, 4, Fixup::Kind::Address}, Fixup {1159, 4, Fixup::Kind::Address}, Fixup {1235, 4, Fixup::Kind::Address}, Fixup {1245, 4, Fixup::Kind::Address}, Fixup {1251, 4, Fixup::Kind::Address}, Fixup {1257, 4, Fixup::Kind::Address}, Fixup {1263, 4, Fixup::Kind::Address}};
+    inline constexpr std::array bindings {
+        Binding {0x2B1A0, "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 70 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 60 8B EA 48 8B F9 48 8B 89 D0 00 00 00 E8 ?? ?? ?? ?? 8B 97 DC 00 00 00 4C 8D BF A0 25 00", 0, {}, 809, "cf1d3d452b801a905bbdd7ff753311ee64c36cfe1f891aa0b534b012c8c79528", fixups_2B1A0, true, {}, {}, {}},
+        Binding {0x2A4E0, "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 70 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 44 24 68 48 8B F2 48 8B F9 45 33 F6 44 89 74 24 30 48 8B 91 78 04 00 00 48 85 D2 74 28 48 81 C1", 0, {}, 805, "ad8e111f97f61cf174c7e466806f536c32aeb4c775ac8257644c3df38e608646", fixups_2A4E0, true, {}, {}, {}},
+        Binding {0x2B730, "48 89 5C 24 18 56 48 83 EC 20 48 8B 99 F8 25 00 00 48 8B F1 48 3B 99 00 26 00 00 74 6A 48 89 6C 24 30 33 ED 48 89 7C 24 38 0F 1F 80 00 00 00 00 48 8B 3B 48 85 FF 74 1F 48 8B 4F 20 48 85 C9 74", 0, {}, 153, "3af2d07fb787a74277b1ce39ab7763b811d3f331ca4df46b31c719a8ded509e6", fixups_2B730, true, {}, {}, {}},
+        Binding {0x2B0D0, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8D 05 ?? ?? ?? ?? 8B EA 48 89 01 48 8B F9 E8 ?? ?? ?? ?? 45 33 F6 48 8D 9F B0 25 00 00 BE 04 00 00 00 0F 1F 00", 0, {}, 199, "acb02850a8d192e94bf7dfd66e2f873786542a299c0133224f7110a514b1a21e", fixups_2B0D0, true, {}, {}, {}},
+        Binding {0x2B7D0, "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 20 48 8B E9 41 8B F9 B9 28 00 00 00 49 8B D8 8B F2 E8 ?? ?? ?? ?? 44 0F B6 54 24 50 4C 8B C0 48 89 44 24 30 89 30 89 78 04 89 78 08 44", 0, {}, 224, "75edf36a84955061bc7abd4407267f2f660b1b15507b152bdaa2f12cbbb64c6f", fixups_2B7D0, true, {}, {}, {}},
+        Binding {0x687AA0, "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 48 8B F1 48 89 4D BF 45 33 F6 44 89 75 B7", 0, {}, 1268, "311503a749a7fa66f6c1b8fde2fdbcb1be4d551d7a74796f2a50de61b0395951", fixups_687AA0, true, {}, {}, {}},
+    };
+    inline constexpr Profile profile {"MGS1Disc", 0x8664, bindings};
+}
+}

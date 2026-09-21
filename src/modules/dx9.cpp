@@ -112,7 +112,7 @@ void DX9::HookDevice(IDirect3DDevice9 *pDevice)
     // Steam overlay can sometimes overwrite our present hook.
     DWORD oldProtect;
     if (!VirtualProtect(&deviceVtable[16], 2 * sizeof(void *), PAGE_READWRITE, &oldProtect)) {
-        spdlog::warn("[D3D9] Failed to hook Reset and Present: {}", GetLastError());
+        spdlog::warn("[D3D9] Could not hook Reset and Present (Windows error {}).", GetLastError());
         return;
     }
     originalReset = reinterpret_cast<ResetFunction>(deviceVtable[16]);
@@ -201,7 +201,7 @@ void DX9::Load()
 {
     HMODULE D3DCompiler_47 = LoadLibraryA("D3DCompiler_47.dll");
     if (!D3DCompiler_47) {
-        spdlog::warn("[D3D9] Failed to load D3DCompiler_47.dll.");
+        spdlog::warn("[D3D9] Could not load D3DCompiler_47.dll; D3D9 shader effects are disabled.");
         return;
     }
 
@@ -209,13 +209,13 @@ void DX9::Load()
         GetProcAddress(D3DCompiler_47, "D3DCompile")
     );
     if (!D3DCompile) {
-        spdlog::warn("[D3D9] D3DCompile lookup failed.");
+        spdlog::warn("[D3D9] D3DCompile not found in D3DCompiler_47.dll; D3D9 shader effects are disabled.");
         return;
     }
 
     HMODULE d3d9 = LoadLibraryA("d3d9.dll");
     if (!d3d9) {
-        spdlog::warn("[D3D9] Failed to load d3d9.dll.");
+        spdlog::warn("[D3D9] Could not load d3d9.dll; D3D9 shader effects are disabled.");
         return;
     }
 
@@ -225,7 +225,7 @@ void DX9::Load()
         GetProcAddress(d3d9, "Direct3DCreate9")
     );
     if (!direct3DCreate9) {
-        spdlog::info("[D3D9] Direct3DCreate9 lookup failed.");
+        spdlog::warn("[D3D9] Direct3DCreate9 not found in d3d9.dll; D3D9 shader effects are disabled.");
         return;
     }
 
