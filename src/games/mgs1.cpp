@@ -2,6 +2,88 @@
 #include "psx.h"
 #include "sqhook.h"
 
+#ifdef _WIN64
+#include <mfapi.h>
+#include <libyuv/convert_argb.h>
+#include "extern/webmdshow/common/cfactory.h"
+
+namespace WebmMfVp8DecLib
+{
+    HRESULT CreateDecoder(IClassFactory*, IUnknown*, const IID&, void**);
+}
+
+namespace
+{
+    struct MovieFrame {
+        IMFSample* outputSample;
+        IMFMediaBuffer* output;
+        IMFSample* input;
+        int width;
+        int height;
+    };
+
+    void ConvertMovieFrame(safetyhook::Context& ctx)
+    {
+        const auto& frame = *reinterpret_cast<const MovieFrame*>(ctx.r14);
+        if (!frame.input || !frame.output || frame.width <= 0 || frame.height <= 0 || (frame.width & 1) || (frame.height & 1))
+            return;
+
+        const uint64_t pixels = uint64_t(frame.width) * frame.height;
+        if (pixels > MAXDWORD / 4)
+            return;
+
+        ComPtr<IMFMediaBuffer> input;
+        if (FAILED(frame.input->ConvertToContiguousBuffer(&input)))
+            return;
+
+        BYTE* nv12;
+        DWORD length;
+        if (FAILED(input->Lock(&nv12, nullptr, &length)))
+            return;
+        BYTE* bgra;
+        DWORD capacity;
+        if (length == pixels * 3 / 2 && SUCCEEDED(frame.output->Lock(&bgra, &capacity, nullptr))) {
+            const DWORD outputSize = static_cast<DWORD>(pixels * 4);
+            if (capacity >= outputSize) {
+                const int result = libyuv::NV12ToARGB(nv12, frame.width, nv12 + pixels, frame.width, bgra, frame.width * 4, frame.width, -frame.height);
+                if (result == 0 && SUCCEEDED(frame.output->SetCurrentLength(outputSize))) {
+                    ctx.rbx = 0;
+                }
+            }
+            frame.output->Unlock();
+        }
+        input->Unlock();
+    }
+}
+
+void MGS1::InstallVideoDecoder()
+{
+    M2Hook::GetInstance().MidHook(
+        "48 85 DB 75 ?? 32 C0", 0,
+        ConvertMovieFrame, "[MGS 1] FMV frame conversion"
+    );
+    static ULONG locks = 0;
+    static CFactory factory(&locks, &WebmMfVp8DecLib::CreateDecoder);
+    const MFT_REGISTER_TYPE_INFO input{ MFMediaType_Video, MFVideoFormat_VP90 };
+    const MFT_REGISTER_TYPE_INFO outputs[]{
+        { MFMediaType_Video, MFVideoFormat_NV12 },
+        { MFMediaType_Video, MFVideoFormat_YV12 },
+        { MFMediaType_Video, MFVideoFormat_IYUV },
+    };
+    const HRESULT hr = MFTRegisterLocal(
+        &factory, MFT_CATEGORY_VIDEO_DECODER, L"MGSM2Fix VP9 decoder",
+        MFT_ENUM_FLAG_SYNCMFT, 1, &input, ARRAYSIZE(outputs), outputs
+    );
+    if (FAILED(hr)) {
+        spdlog::error(
+            "[MGS 1] Failed to register VP9 video decoder (HRESULT 0x{:08X}). FMVs may appear as blank/black screens when using high / max resolution.", static_cast<DWORD>(hr)
+        );
+    } else {
+        spdlog::info("[MGS 1] Registered VP9 video decoder.");
+    }
+}
+#endif
+
 int MGS1::MGS1_main(M2_EmuR3000 *cpu, int cycle, unsigned int address)
 {
     PSX::main(cpu);
