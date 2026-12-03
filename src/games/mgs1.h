@@ -31,6 +31,9 @@ public:
 
     virtual void Load() override
     {
+#ifdef _WIN64
+        InstallVideoDecoder();
+#endif
         M2Utils::DisableWindowsFullscreenOptimization();
 
         Analog::LoadInstance();
@@ -239,6 +242,9 @@ public:
     static void AnalogLoop();
 
 private:
+#ifdef _WIN64
+    static void InstallVideoDecoder();
+#endif
     uintptr_t MGS1_GlobalsPTR = 0;
     uintptr_t MGS1_LoaderPTR = 0;
     uintptr_t MGS1_LanguagePTR = 0;

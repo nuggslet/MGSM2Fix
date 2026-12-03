@@ -16,3 +16,6 @@
 [submodule "src/extern/json"]
 	path = src/extern/json
 	url = https://github.com/nlohmann/json
+[submodule "src/extern/webmdshow"]
+	path = src/extern/webmdshow
+	url = https://github.com/webmproject/webmdshow.git

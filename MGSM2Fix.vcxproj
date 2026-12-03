@@ -336,7 +336,7 @@
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
-    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
     <CharacterSet>NotSet</CharacterSet>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
@@ -508,6 +508,26 @@
     <PreBuildEvent>
       <Command>call "$(ProjectDir)build_zydis.cmd" $(Platform) $(PlatformToolset)</Command>
     </PreBuildEvent>
+  </ItemDefinitionGroup>
+  <PropertyGroup Condition="'$(Platform)'=='x64'">
+    <WebmThirdParty>$(ProjectDir)src\extern\webmdshow\third_party</WebmThirdParty>
+    <VpxLibrary>vpxmt.lib</VpxLibrary>
+    <VpxLibrary Condition="'$(Configuration)'=='Debug'">vpxmtd.lib</VpxLibrary>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Platform)'=='x64'">
+    <PreBuildEvent>
+      <Command>%(PreBuildEvent.Command)
+if errorlevel 1 exit /b 1
+call "$(ProjectDir)build_webm.cmd" $(Configuration) $(PlatformToolset) "$(ProjectDir)$(IntDir)webm" "$(VCToolsVersion)"</Command>
+    </PreBuildEvent>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(WebmThirdParty)\libyuv\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(IntDir)webm\webm.lib;$(WebmThirdParty)\libvpx\x64\$(Configuration)\$(VpxLibrary);$(WebmThirdParty)\libyuv\x64\$(Configuration)\yuv.lib;legacy_stdio_definitions.lib;mfplat.lib;mfuuid.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <IgnoreSpecificDefaultLibraries Condition="'$(Configuration)'=='Debug'">LIBCMTD;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+      <DelayLoadDLLs>mfplat.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+    </Link>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -76,6 +76,21 @@ jobs:
           .\src\extern\zydis\msvc\bin\ReleaseX86
         key: zydis-${{ runner.os }}-v143-${{ steps.zydishash.outputs.hash }}
 
+    - name: Get WebM cache key
+      id: webm
+      run: |
+        $revision = git -C src/extern/webmdshow rev-parse HEAD
+        "key=$env:ImageVersion-v143-$revision" >> $env:GITHUB_OUTPUT
+
+    - name: Cache WebM decoder
+      uses: actions/cache@v4
+      with:
+        path: |
+          MGSM2Fix/x64/*/webm/webm.lib
+          MGSM2Fix/x64/*/webm/webm.pdb
+          MGSM2Fix/x64/*/webm/webm.key
+        key: webm-${{ runner.os }}-${{ steps.webm.outputs.key }}-${{ hashFiles('build_webm.cmd') }}
+
     - name: Install Python dependencies
       uses: py-actions/py-dependency-install@v4
 
