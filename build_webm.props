@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <ResourceCompile Remove="@(ResourceCompile)" />
+  </ItemGroup>
+</Project>
