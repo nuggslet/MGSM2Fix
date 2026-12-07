@@ -4,6 +4,7 @@
 
 #ifdef _WIN64
 #include <mfapi.h>
+#include <wrl/client.h>
 #include <libyuv/convert_argb.h>
 #include "extern/webmdshow/common/cfactory.h"
 
@@ -14,6 +15,8 @@ namespace WebmMfVp8DecLib
 
 namespace
 {
+    using Microsoft::WRL::ComPtr;
+
     struct MovieFrame {
         IMFSample* outputSample;
         IMFMediaBuffer* output;

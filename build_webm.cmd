@@ -38,6 +38,7 @@ msbuild "%project%" /t:Rebuild /nologo /verbosity:minimal ^
     /p:ConfigurationType=StaticLibrary ^
     /p:WholeProgramOptimization=false ^
     /p:TargetName=webm ^
+    "/p:ForceImportBeforeCppTargets=%~dp0build_webm.props" ^
     "/p:SolutionDir=%webm%\mediafoundation/" ^
     "/p:OutDir=%~f3/" ^
     "/p:IntDir=%~f3\obj/"
