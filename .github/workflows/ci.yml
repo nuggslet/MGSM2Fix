@@ -118,7 +118,7 @@ jobs:
         repository: "ThirteenAG/Ultimate-ASI-Loader"
         latest: true
         fileName: "Ultimate-ASI-Loader_x64.zip"
-    - run: unzip Ultimate-ASI-Loader_x64.zip -d .\loader
+    - run: Expand-Archive -LiteralPath Ultimate-ASI-Loader_x64.zip -DestinationPath .\loader
     - run: mv .\loader\dinput8.dll .\dist\d3d11.dll
 
     - name: Download ASI Loader (x86)
@@ -127,7 +127,7 @@ jobs:
         repository: "ThirteenAG/Ultimate-ASI-Loader"
         latest: true
         fileName: "Ultimate-ASI-Loader.zip"
-    - run: unzip Ultimate-ASI-Loader.zip -d .\loader
+    - run: Expand-Archive -LiteralPath Ultimate-ASI-Loader.zip -DestinationPath .\loader
     - run: mv .\loader\dinput8.dll .\dist\dinput8.dll
 
     - name: Add MSBuild to PATH
