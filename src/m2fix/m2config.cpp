@@ -76,6 +76,8 @@ void M2Config::Load()
         if (inipp::get_value(ini.sections["Screen"], "DotMatrix", _bDotMatrix))
             bDotMatrix = _bDotMatrix;
     }
+    bDithering = true;
+    inipp::get_value(ini.sections["Screen"], "Dithering", bDithering);
     fDitheringScale = 1.0f;
     if (ini.sections["Screen"].contains("DitheringScale")
         && (!inipp::get_value(ini.sections["Screen"], "DitheringScale", fDitheringScale)
@@ -293,6 +295,7 @@ void M2Config::Load()
     if (bSmoothing) spdlog::info("[Config] bSmoothing: {}", *bSmoothing);
     if (bScanline)  spdlog::info("[Config] bScanline: {}", *bScanline);
     if (bDotMatrix) spdlog::info("[Config] bDotMatrix: {}", *bDotMatrix);
+    spdlog::info("[Config] bDithering: {}", bDithering);
     spdlog::info("[Config] fDitheringScale: {}", fDitheringScale);
     spdlog::info("[Config] bBreak: {}", bBreak);
     spdlog::info("[Config] bConsole: {}", bConsole);

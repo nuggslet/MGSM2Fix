@@ -386,7 +386,7 @@ void MGS1Dither::DitherPixelBytes(safetyhook::Context & ctx)
 
 void MGS1Dither::Load()
 {
-    if (Dither.Active) {
+    if (Dither.Active || !M2Config::bDithering) {
         return;
     }
     auto & hooks = M2Hook::GetInstance("mgs1_dither", GetModuleHandle(nullptr));

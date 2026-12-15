@@ -315,6 +315,9 @@ explicitly instantiates its templates. This test does not run the emulator.
 
 ## Independent dither scale
 
+`[Screen] Dithering = false` skips loading both dithering modules, so no GPU
+hooks are installed and the original Master Collection rendering is kept.
+
 `[Screen] DitheringScale` accepts finite floating-point values greater than 0
 and at most 4 in both 64-bit builds, including 0.75, 1.25 and 1.5.
 It is a pattern-frequency multiplier, not a render-resolution setting. The

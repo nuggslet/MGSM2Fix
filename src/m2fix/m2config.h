@@ -51,6 +51,7 @@ public:
     static inline std::optional<bool> bSmoothing;
     static inline std::optional<bool> bScanline;
     static inline std::optional<bool> bDotMatrix;
+    static inline bool bDithering = true;
     static inline float fDitheringScale = 1.0f;
     static inline bool bBreak;
     static inline bool bConsole;

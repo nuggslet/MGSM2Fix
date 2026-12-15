@@ -154,7 +154,7 @@ void MGS1in4Dither::SupplyShader(safetyhook::Context &ctx)
 
 void MGS1in4Dither::Load()
 {
-    if (Dither.Active) return;
+    if (Dither.Active || !M2Config::bDithering) return;
     auto &hooks = M2Hook::GetInstance("mgs1in4_dither", GetModuleHandle(nullptr));
 
     try
