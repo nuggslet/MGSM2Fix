@@ -831,9 +831,7 @@ namespace MGS1FramePose
             }
             std::array<int16_t, 4> rect {};
             if (billboard && !radius) {
-                if (!rectangle) {
-                    throw std::runtime_error("invalid world billboard rectangle storage");
-                }
+                // Chaff creates its tiles with a NULL rectangle; the guest then reads the offsets from RAM address 0.
                 rect = ram.Read<std::array<int16_t, 4>>(rectangle);
             }
             const auto packets = ram.Pointer(owner + 0x40 + bank * 4);

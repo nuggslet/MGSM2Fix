@@ -1114,7 +1114,15 @@ void Billboards()
     assert(!f.SnapshotAt(1, 3).faces.contains(0x2704));
     f.Write<uint32_t>(0x2450, 0);
     f.Write<uint32_t>(0x243C, 0);
-    Throws([&] { f.SnapshotAt(1, 3); });
+    f.Write(0, std::array<int16_t, 4>{10, 20, 30, 40});
+    {
+        // A NULL rectangle reads guest RAM address 0, as the native renderer does for chaff.
+        const auto fromZero = f.SnapshotAt(1, 3);
+        const auto &zeroFace = fromZero.faces.at(0x2704);
+        Near(zeroFace.sources[0].offset, {-10, -20, 0});
+        Near(zeroFace.sources[3].offset, {20, 20, 0});
+    }
+    f.Write(0, std::array<int16_t, 4>{});
 
     f.Write<uint32_t>(0x243C, 0x2800);
     auto scaled = pose;
