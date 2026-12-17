@@ -13,6 +13,7 @@
 #include "m2/epi.h"
 #include "ketchup.h"
 #include "ketchup_native.h"
+#include "ketchup_scripts.h"
 #include "sqjson.h"
 
 namespace
@@ -184,6 +185,7 @@ template <Squirk Q>
 void SQHook<Q>::Shutdown(SQSharedState<Q> *sharedState)
 {
     DispatchGate.BeginShutdown(sharedState, [sharedState] {
+        KetchupScripts<Q>::Shutdown(sharedState);
         auto resource = Resources.extract(sharedState);
         if (resource.empty()) return;
 
@@ -403,12 +405,14 @@ template <Squirk Q>
 SQInteger SQHook<Q>::SQCall_begin_gameplay(HSQUIRRELVM<Q> v)
 {
     SQEmuState::BeginGameplay();
+    KetchupScripts<Q>::BeginGameplay(v, EnsureFixData(v)->func == "play_rankingattack");
     return 0;
 }
 
 template <Squirk Q>
 SQInteger SQHook<Q>::SQReturn_end_gameplay(HSQUIRRELVM<Q> v)
 {
+    KetchupScripts<Q>::EndGameplay(v);
     SQEmuState::EndGameplay();
     return 0;
 }
@@ -493,6 +497,7 @@ SQInteger SQHook<Q>::SQReturn_util_load_script(HSQUIRRELVM<Q> v)
             break;
         }
     }
+    KetchupScripts<Q>::ScriptsLoaded(v, LoadScript);
     LoadScript = {};
     return 0;
 }
@@ -637,6 +642,13 @@ SQInteger SQHook<Q>::SQReturn_init_system_last(HSQUIRRELVM<Q> v)
 
     M2Fix::GameInstance().SQOnInitSystemLast();
 
+    std::vector<std::string> hooked;
+    for (const auto & table : { CallTable, ReturnTable }) {
+        for (const auto & entry : table) hooked.push_back(entry.first);
+    }
+    KetchupScripts<Q>::SetReservedNames(std::move(hooked));
+    KetchupScripts<Q>::Boot(v);
+
     return 0;
 }
 
@@ -645,6 +657,7 @@ SQInteger SQHook<Q>::_SQReturn_update_gadgets(HSQUIRRELVM<Q> v)
 {
     SQKetchup<Q>::Update();
     M2Fix::GameInstance().SQOnUpdateGadgets();
+    KetchupScripts<Q>::Update(v);
     Command();
     return 0;
 }

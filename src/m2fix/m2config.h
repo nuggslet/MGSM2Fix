@@ -72,6 +72,7 @@ public:
     static inline MGS1OfficialTextures::Settings mOfficialTextures;
     static inline bool bKetchupEnabled = false;
     static inline bool bKetchupAssets = false;
+    static inline bool bKetchupScripts = false;
     static inline std::string sKetchupInventoryDirectory;
     static inline bool bExternalEnabled;
     static inline int iExternalWidth;

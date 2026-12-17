@@ -235,6 +235,56 @@ static void TestMinimalManifest()
         "Game mismatches do not name the mod folder");
 }
 
+static void TestScripts()
+{
+    const auto manifest = std::filesystem::absolute(std::filesystem::path(L"package-fixtures") / L"scripted" / L"ketchup.json");
+    const auto parse = [&](const Json &json) { return Parse(TextBytes(json.dump()), manifest); };
+    const Json scripted {{"version", 1}, {"id", "scripted"}, {"script_api", 1},
+        {"scripts", Json::array({"main.nut", {{"file", "lib/Util.NUT"}, {"sha256", std::string(64, 'c')}}})}};
+    const auto package = parse(scripted);
+    Require(package.scripts.size() == 2 && package.scripts[0].file.filename() == L"main.nut"
+        && package.scripts[0].sha256.empty() && package.scripts[1].sha256 == std::string(64, 'c')
+        && !HasData(package), "Script entries were not parsed");
+    const auto reject = [&](const auto &mutate) {
+        auto json = scripted;
+        mutate(json);
+        Reject([&] { parse(json); });
+    };
+    reject([](auto &j) { j["scripts"] = Json::array(); });
+    reject([](auto &j) { j["scripts"] = {"main.lua"}; });
+    reject([](auto &j) { j["scripts"] = {"main.nut", "./main.nut"}; });
+    reject([](auto &j) { j["scripts"] = {"..\\main.nut"}; });
+    reject([](auto &j) { j["scripts"] = Json::array({{{"file", "main.nut"}, {"hash", "x"}}}); });
+    reject([](auto &j) { j["script_api"] = 2; });
+    reject([](auto &j) { j["script_api"] = 0; });
+    reject([](auto &j) { j.erase("scripts"); j["patches"] = {"a.ips"}; });
+
+    const auto root = std::filesystem::temp_directory_path() / (L"ketchup-scripts-" + std::to_wstring(GetCurrentProcessId()));
+    const auto write = [&](const std::filesystem::path &folder, const Json &json) {
+        std::filesystem::create_directories(folder);
+        const auto text = json.dump();
+        std::ofstream(folder / L"ketchup.json", std::ios::binary).write(text.data(), text.size());
+    };
+    auto data = scripted;
+    data["id"] = "data";
+    data["patches"] = {"a.ips"};
+    data["requires"] = {"scripted"};
+    write(root / L"game" / L"scripted", scripted);
+    write(root / L"game" / L"data", data);
+    auto disabled = scripted;
+    disabled["id"] = "disabled";
+    disabled["enabled"] = false;
+    write(root / L"common" / L"disabled", disabled);
+    const auto found = Discover(root / L"game");
+    const std::array<std::filesystem::path, 3> roots {root / L"game", root / L"missing", root / L"common"};
+    const auto scripts = DiscoverScripts(roots);
+    std::filesystem::remove_all(root);
+    Require(found.size() == 1 && found[0].id == "data" && found[0].dependencies.empty(),
+        "A package with only scripts was treated as changing game data");
+    Require(scripts.size() == 2 && scripts[0].id == "scripted" && scripts[1].id == "data"
+        && scripts[0].directory.filename() == L"scripted", "Script packages were not discovered in dependency order");
+}
+
 static void TestSchema()
 {
     auto valid = Manifest("one", std::string(64, 'b'));
@@ -282,6 +332,7 @@ static void TestSchema()
     gb["native_trap_banks"] = Json::array({{{"source", 6}, {"target", 134}}});
     Require(ParseJson(gb).nativeTrapBanks->size() == 1, "GB native trap-bank metadata rejected");
     TestMinimalManifest();
+    TestScripts();
 }
 
 static void TestWriteBudget()

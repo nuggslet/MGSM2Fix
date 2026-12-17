@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "pause-greeting",
+  "name": "Pause Greeting",
+  "script_api": 1,
+  "scripts": ["main.nut"]
+}

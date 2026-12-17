@@ -139,10 +139,21 @@ A package is a folder containing a `ketchup.json` file and its patches (PPF3, IP
   mods\AkumajouDraculaFc\USA\MyMod\ketchup.json
 ```
 The game folders use each collection's own internal names, and are created when the game starts.
+For cartridge games (NES, Game Boy, SNES and so on), a `ketchup.json` is optional: patch files on their own, either in a mod folder or directly in the game's folder, are applied in file-name order, e.g.:
+```
+  mods\MetalGearBonus\MetalGear_nes\MetalGearDX.ips
+```
 See [Making Ketchup mod packages](docs/Ketchup-packages.md) for the folder of each game and how to write `ketchup.json`,
 and the [Ketchup collection notes](docs/Ketchup-collections.md) for what each collection supports.
 
 Arcade mods that change program code run on a generic CPU core and may be slower.
+
+### Script mods
+Packages can also list Squirrel scripts (`.nut`) in `ketchup.json`, which run in every collection (except MGS 4's MGS 1 flashback) and can wrap or replace the collection's own script functions through an `M2Fix` table.
+Put collection-wide script mods in `mods\SCRIPTS\<mod name>\` (created when the game starts), or in a game's folder to run only while that game is played.
+Script mods are off by default: set `Scripts = true` under `[Ketchup]` to run them. A script can do anything the collection's own scripts can, so only install script mods you trust.
+Script mods are skipped in ranking modes.
+See [Scripts](docs/Ketchup-packages.md#scripts) for the details.
 
 ### Asset overlays
 With `AssetOverlays = true` under `[Ketchup]`, replacement game assets can be loaded from `mods\ASSETS\<mod name>\json\` or `mods\ASSETS\<mod name>\raw\`. The `mods\ASSETS` folder is created when the game starts.

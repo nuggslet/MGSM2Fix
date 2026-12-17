@@ -168,6 +168,25 @@ static void Test()
     }
 }
 
+// Squirrel numbers are 32-bit in the collections; equality must ignore whatever a register held before.
+template<Squirk Q>
+static void TestNumberEquality()
+{
+    const auto v = sq_open<Q>(32);
+    Require(v != nullptr, "Cannot create test VM");
+    struct Close { HSQUIRRELVM<Q> v; ~Close() { sq_close(v); } } close {v};
+    const std::string script =
+        "function g(x) { local t = {}; return x; }\n"
+        "function f(...) { g(\"a \" + vargc);\n"
+        "return [vargc == 1, vargc != 1, 1.5 == 1.5]; }\n"
+        "return f(5);";
+    Require(SQ_SUCCEEDED(sq_compilebuffer(v, script.c_str(), static_cast<SQInteger>(script.size()), "eq", SQTrue)),
+        "Number equality script did not compile");
+    sq_pushroottable(v);
+    Require(SQ_SUCCEEDED(sq_call(v, 1, SQTrue, SQTrue)), "Number equality script failed");
+    Require(Read(v) == nlohmann::json::array({true, false, true}), "Number equality read stale value bits");
+}
+
 int main()
 {
     try
@@ -176,6 +195,10 @@ int main()
         Test<Squirk::AlignObject>();
         Test<Squirk::StandardShared>();
         Test<Squirk::AlignObjectShared>();
+        TestNumberEquality<Squirk::Standard>();
+        TestNumberEquality<Squirk::AlignObject>();
+        TestNumberEquality<Squirk::StandardShared>();
+        TestNumberEquality<Squirk::AlignObjectShared>();
         std::cout << "Ketchup JSON publication passed for all four Squirrel layouts and VM lifetimes\n";
         return 0;
     }

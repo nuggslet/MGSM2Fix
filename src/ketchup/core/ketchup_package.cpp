@@ -179,7 +179,7 @@ namespace Ketchup::Packages
             const auto json = ManifestJson::ParseManifestJson(bytes);
             JsonFields(json, { "version" },
                 { "id", "name", "author", "description", "mod_version", "enabled", "target", "requires", "patches",
-                    "resources", "files", "ds_text", "native_trap_banks" });
+                    "resources", "files", "ds_text", "native_trap_banks", "scripts", "script_api" });
             if (!json.at("version").is_number_integer() || json.at("version") != 1) {
                 throw std::invalid_argument("\"version\" must be the number 1");
             }
@@ -408,9 +408,47 @@ namespace Ketchup::Packages
                     AssetPath(path, JsonText(edit.at("file")));
                 }
             }
+            const auto & scripts = list("scripts", 64);
+            if (json.contains("script_api")) {
+                const auto & api = json.at("script_api");
+                if (!json.contains("scripts")) {
+                    throw std::invalid_argument("\"script_api\" requires \"scripts\"");
+                }
+                if (!api.is_number_integer() || api < 1 || api > ScriptApi) {
+                    throw std::invalid_argument(
+                        "\"script_api\" must be 1..." + std::to_string(ScriptApi) + "; this mod needs a newer MGSM2Fix");
+                }
+            }
+            if (json.contains("scripts") && scripts.empty()) {
+                throw std::invalid_argument("\"scripts\" must not be empty");
+            }
+            std::set<std::filesystem::path> scriptPaths;
+            for (size_t i = 0; i < scripts.size(); ++i) {
+                const auto & script = scripts[i];
+                const auto where = Item("scripts", i);
+                std::string file, sha256;
+                if (script.is_string()) {
+                    file = JsonText(script, where);
+                } else {
+                    JsonFields(script, { "file" }, { "sha256" }, where);
+                    file = JsonText(script.at("file"), where + ".file");
+                    if (script.contains("sha256")) {
+                        sha256 = Hash(script.at("sha256"), where + ".sha256");
+                    }
+                }
+                auto scriptPath = AssetPath(path, file);
+                if (AsciiLower(PathText(scriptPath.extension())) != ".nut") {
+                    throw std::invalid_argument(where + " must name a .nut Squirrel script");
+                }
+                if (!scriptPaths.insert(scriptPath).second) {
+                    throw std::invalid_argument(where + " repeats an earlier script");
+                }
+                result.scripts.push_back({ std::move(scriptPath), std::move(sha256) });
+            }
             if (result.patches.empty() && result.resources.empty() && result.bundleResources.empty()
-                && result.files.empty()) {
-                throw std::invalid_argument("Package has nothing to apply; add \"patches\", \"resources\" or \"files\"");
+                && result.files.empty() && result.scripts.empty()) {
+                throw std::invalid_argument(
+                    "Package has nothing to apply; add \"patches\", \"resources\", \"files\" or \"scripts\"");
             }
             if (!result.backend.empty()) {
                 CheckBackend(result);
@@ -441,6 +479,12 @@ namespace Ketchup::Packages
         catch (const std::exception & error) {
             throw std::invalid_argument(PathText(path) + ": " + error.what());
         }
+    }
+
+    bool HasData(const Package & package)
+    {
+        return !package.patches.empty() || !package.resources.empty() || !package.bundleResources.empty()
+            || !package.files.empty() || package.dsText || package.nativeTrapBanks;
     }
 
     std::string Describe(const Package & package)
@@ -580,7 +624,45 @@ namespace Ketchup::Packages
                 add(std::move(*package));
             }
         }
-        return Select(std::move(packages));
+        // Dependencies were checked against every package; the ones left out only run scripts.
+        auto selected = Select(std::move(packages));
+        std::set<std::string> scriptOnly;
+        for (const auto & package : selected) {
+            if (!HasData(package)) {
+                scriptOnly.insert(package.id);
+            }
+        }
+        std::erase_if(selected, [&](const Package & package) { return scriptOnly.contains(package.id); });
+        for (auto & package : selected) {
+            std::erase_if(package.dependencies, [&](const std::string & id) { return scriptOnly.contains(id); });
+        }
+        return selected;
+    }
+
+    std::vector<Package> DiscoverScripts(std::span<const std::filesystem::path> roots)
+    {
+        std::vector<Package> packages;
+        for (const auto & root : roots) {
+            if (!std::filesystem::is_directory(root)) {
+                continue;
+            }
+            const auto folder = FolderLabel(root);
+            for (const auto & entry : std::filesystem::directory_iterator(root)) {
+                const auto manifest = entry.path() / L"ketchup.json";
+                if (!entry.is_directory() || !std::filesystem::exists(manifest)) {
+                    continue;
+                }
+                if (packages.size() >= 128) {
+                    throw std::out_of_range("At most 128 package directories are supported");
+                }
+                packages.push_back(Parse(ReadBytes(manifest, 1024 * 1024), manifest));
+                packages.back().folder = folder;
+                packages.back().directory = entry.path();
+            }
+        }
+        auto selected = Select(std::move(packages));
+        std::erase_if(selected, [](const Package & package) { return package.scripts.empty(); });
+        return selected;
     }
 
     std::vector<Package> ForGame(std::vector<Package> packages, const Target & game, std::span<const Target> sharers)

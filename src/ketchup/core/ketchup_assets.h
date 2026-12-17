@@ -222,7 +222,9 @@ namespace Ketchup::Assets
             for (auto it = std::filesystem::recursive_directory_iterator(mods);
                 it != std::filesystem::recursive_directory_iterator(); ++it) {
                 if (it->is_directory()
-                    && CompareStringOrdinal(it->path().filename().c_str(), -1, L"ASSETS", -1, TRUE) == CSTR_EQUAL) {
+                    && (CompareStringOrdinal(it->path().filename().c_str(), -1, L"ASSETS", -1, TRUE) == CSTR_EQUAL
+                        || CompareStringOrdinal(it->path().filename().c_str(), -1, L"SCRIPTS", -1, TRUE)
+                            == CSTR_EQUAL)) {
                     it.disable_recursion_pending();
                 }
                 if (!it->is_regular_file()
@@ -231,7 +233,7 @@ namespace Ketchup::Assets
                     continue;
                 }
                 const auto package = Packages::Parse(Packages::ReadBytes(it->path(), 1024 * 1024), it->path());
-                if (package.enabled && enabled(package.backend)) {
+                if (package.enabled && Packages::HasData(package) && enabled(package.backend)) {
                     throw std::invalid_argument("Asset replacement " + source->first
                         + " conflicts with enabled console package " + package.id
                         + "; ROM/bundle source namespaces require one owner");

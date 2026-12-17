@@ -731,6 +731,12 @@ bool SQVM<Q>::IsEqual(SQObjectPtr<Q> &o1,SQObjectPtr<Q> &o2,bool &res)
 	}
 #endif
 	if(obj_type(o1) == obj_type(o2)) {
+#ifdef _SQ_M2
+		// Numbers are 32-bit here, compared bitwise as the collections do; the rest of the 64-bit
+		// value slot may hold stale bits.
+		if(obj_type(o1) == OT_INTEGER || obj_type(o1) == OT_FLOAT) res = _integer(o1) == _integer(o2);
+		else
+#endif
 		res = ((_userpointer(o1) == _userpointer(o2)?true:false));
 	}
 	else {

@@ -75,12 +75,23 @@ namespace Ketchup::Packages
         std::vector<LiteralGlyphEdit> edits;
     };
 
+    // Squirrel script API version a package's "scripts" are written against.
+    inline constexpr int ScriptApi = 1;
+
+    struct ScriptFile
+    {
+        std::filesystem::path file;
+        std::string sha256; // Empty when the manifest does not pin the file.
+    };
+
     struct Package
     {
         // Omitted target fields stay empty until Load fills them from the selected folder's target.
         std::string id, name, author, modVersion, backend, game, sourceSha256, baselineSha256, manifestSha256;
         // Mod folder the package was found in, relative to mods\; empty when not discovered.
         std::string folder;
+        // The package's own folder; set by DiscoverScripts.
+        std::filesystem::path directory;
         bool enabled;
         // Patch files found without a ketchup.json; see Discover.
         bool loose = false;
@@ -92,7 +103,12 @@ namespace Ketchup::Packages
         std::optional<DawnText> dsText;
         std::vector<FileEdit> files;
         std::vector<Authoring::WholeStageEdit> wholeStages;
+        // Run in the game's Squirrel VM; never part of a backend's image or cache key.
+        std::vector<ScriptFile> scripts;
     };
+
+    // Whether a package changes game data, as opposed to only carrying scripts.
+    bool HasData(const Package & package);
 
     BinaryPatch ParseBinaryPatch(
         const Json & patch, const std::filesystem::path & path, std::string_view where = "patch");
@@ -103,7 +119,10 @@ namespace Ketchup::Packages
     // Each subfolder of `root` with a ketchup.json is a package. With `loosePatches`, for games whose
     // patches apply to one whole image, so is a subfolder of patch files without one, and so are any
     // patch files directly in `root`; either way they apply in file-name order.
+    // Packages that only carry scripts are left out; DiscoverScripts finds those.
     std::vector<Package> Discover(const std::filesystem::path & root, bool loosePatches = false);
+    // The enabled packages with scripts in any of `roots` that exist, in dependency order.
+    std::vector<Package> DiscoverScripts(std::span<const std::filesystem::path> roots);
 
     struct Inputs
     {

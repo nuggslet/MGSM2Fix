@@ -279,6 +279,23 @@ A friendlier version with a name and author:
 The log shows `[Ketchup] Mod package: Fan Translation 1.2 by Someone.` when the
 package loads.
 
+## Patches without a ketchup.json
+
+For cartridge games (NES, Game Boy, SNES and so on) and the Night Strikers
+Mega-CD data track, `ketchup.json` is optional. MGSM2Fix also loads:
+
+- a folder of patch files, e.g. `mods\MetalGearBonus\MetalGear_nes\MetalGearDX\MetalGearDX.ips`,
+  which works like a package with a `"patches"` list of every patch file in it;
+- patch files placed directly in the game's folder, e.g.
+  `mods\MetalGearBonus\MetalGear_nes\MetalGearDX.ips`, as MGS1 PPF mods are.
+
+Patch files are recognised by their extension (`.ppf`, `.ips`, `.ips32`, `.bps`,
+`.xdelta`, `.xdelta3` or `.vcdiff`); other files are ignored. Several patches in
+one place apply in file-name order. Add a `ketchup.json` when you need a name,
+an author, a dependency, a pinned `sha256`, or one of the two shared folders
+above. MGS1 discs, DS games and arcade games still need one, apart from MGS1's
+own loose PPF and xdelta mods.
+
 ## Fields
 
 Only `version` is required.
@@ -297,9 +314,11 @@ Only `version` is required.
 | `patches` | `[]` | Binary patches applied to the whole game image or ROM |
 | `resources` | `[]` | Individual asset replacements (MGS1 textures/models, DS files) |
 | `files` | none | MGS1 only: patches for individual files on the disc |
+| `scripts` | none | Squirrel scripts run inside the collection; see [Scripts](#scripts) |
+| `script_api` | `1` | The script API version `scripts` are written for |
 
-A package must do something: at least one of `patches`, `resources` or
-`files` must have an entry.
+A package must do something: at least one of `patches`, `resources`,
+`files` or `scripts` must have an entry.
 
 Unknown fields are rejected, so a typo such as `"patchs"` is reported rather
 than silently ignored.
@@ -371,6 +390,120 @@ Copy it into the manifest:
 ```
 
 Make that measurement with your own packages disabled.
+
+## Scripts
+
+With `Scripts = true` under `[Ketchup]` (off by default), a package can run
+Squirrel scripts in the collection's own script engine, in every collection
+except MGS 4's MGS 1 flashback. Scripts are plain `.nut` source files; MGSM2Fix
+compiles them itself, so no external compiler is needed. Scripts are not
+sandboxed: they can do anything the collection's own scripts can. When
+`Scripts` is off and script mods are installed, the log says how many were
+found.
+
+```json
+{
+  "version": 1,
+  "name": "My Script Mod",
+  "script_api": 1,
+  "scripts": ["main.nut", { "file": "lib/util.nut", "sha256": "…" }]
+}
+```
+
+Scripts run in the order listed, after the scripts of any packages named in
+`requires`. There are two places for them:
+
+- `mods\SCRIPTS\<mod>\ketchup.json`: loaded when the collection starts and kept
+  until it closes. The `mods\SCRIPTS` folder is created when the game starts.
+- A game's own mod folder (the same folders as other packages): loaded when
+  that game starts and unloaded when you return to the menu. A package there
+  may carry both patches and scripts.
+
+A package with only scripts doesn't change the game image, so it does not
+invalidate the patch cache.
+
+### The M2Fix table
+
+Scripts share the game's root table, so give your own globals a distinctive
+prefix. The collections use Squirrel 2.2, where a nested function cannot see
+the enclosing function's locals: use globals, or pass them in with
+`function(x) : (name) { … }`. MGSM2Fix adds one global, `M2Fix`:
+
+| Member | Meaning |
+|---|---|
+| `M2Fix.version`, `M2Fix.api` | MGSM2Fix's version string and script API number |
+| `M2Fix.log(x)`, `.warn(x)`, `.error(x)` | Write to the MGSM2Fix log, tagged with your mod's name |
+| `M2Fix.on(event, function)` | Run `function` on an event (below) |
+| `M2Fix.wrap("name", function)` | Wrap a game function; see below |
+| `M2Fix.replace("name", function)` | Replace a game function; see below |
+| `M2Fix.game()` | `{ title, id, version, disc }` for the game being played; `title` is its mod-folder name, and `title`/`version` are `null` in the menus |
+| `M2Fix.mod()` | `{ id, name, folder }` for the calling mod; `folder` is relative to `mods\` |
+| `M2Fix.read8/16/32(address)` | Read the emulated machine's RAM while a game runs |
+| `M2Fix.write8/16/32(address, value)` | Write the emulated machine's RAM while a game runs |
+| `M2Fix.readText("file")`, `M2Fix.readJson("file")` | Read a file from your package's folder (up to 16 MiB) |
+
+Events:
+
+| Event | Arguments | When |
+|---|---|---|
+| `"start"` | the `M2Fix.game()` table | A game starts (after its mod scripts load) |
+| `"end"` | none | A game ends, just before its mod scripts unload |
+| `"update"` | none | Every frame of the collection's script loop |
+| `"script"` | array of script names | The collection has loaded more of its own scripts |
+
+Handlers may take fewer arguments than offered. Handlers run outside the
+game's script threads, so they cannot call `wait()`.
+
+### Wrapping and replacing functions
+
+Names are a global function (`"play_title"`), a function in a table
+(`"g_menu.open"`) or a class method (`"MenuScene.update"`), up to 8 parts.
+Class methods are changed on the class, so every instance and every subclass
+that does not override the method sees the change.
+
+```squirrel
+M2Fix.wrap("MenuScene.update", function(original, delta) {
+    // `this` is the instance, as for the method itself.
+    local result = original(delta);
+    M2Fix.log("menu updated");
+    return result;
+});
+
+M2Fix.replace("show_warning_screen", function() { });
+```
+
+- `wrap` passes the previous function as the first argument; call it to keep
+  the game's behaviour. Several mods can wrap the same function; the last one
+  loaded runs first.
+- `replace` stops the previous function from running at all.
+- Default parameters and `...` work: the wrapper takes the same arguments
+  as the original.
+- Wrappers and replacements run on the game's own script thread, so they and
+  the original may call `wait()`, as many menu functions do.
+- Functions loaded later, when the collection loads more scripts, are changed
+  as soon as they appear; a name that never appears is not an error.
+- Replacing a function that MGSM2Fix changes itself turns off that MGSM2Fix
+  feature, and is logged as a warning.
+
+### Example
+
+[examples/pause-greeting](examples/pause-greeting) is a small script mod for
+the MGS collections. Copy the folder to `mods\SCRIPTS\pause-greeting` and set
+`Scripts = true`; the
+first time you pause a game, a dialog greets you and names the game. It wraps
+`MenuPauseMain.open`, reads its text from `message.json` and resets on the
+`"start"` event.
+
+### Errors and ranking modes
+
+If a script fails to compile, or a script, wrapper or handler raises an error
+that it doesn't catch, the error and its file and line are logged and that mod
+is switched off: its handlers are removed and every function it changed goes
+back to what it was. Other mods keep running.
+
+In ranking (leaderboard) modes, a game's own mod scripts are not loaded, and
+every wrapped or replaced function and every event handler is skipped, so runs
+stay unmodified.
 
 ## Errors
 

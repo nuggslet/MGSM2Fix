@@ -33,6 +33,7 @@
     <ClCompile Include="src\ketchup\psx\ketchup_legacy.cpp" />
     <ClCompile Include="src\ketchup\core\ketchup_native_bindings.cpp" />
     <ClCompile Include="src\ketchup\core\ketchup_assets.cpp" />
+    <ClCompile Include="src\ketchup\core\ketchup_scripts.cpp" />
     <ClCompile Include="src\ketchup\core\ketchup_manifest.cpp" />
     <ClCompile Include="src\ketchup\core\ketchup_package.cpp" />
     <ClCompile Include="src\ketchup\psx\ketchup_package_psx.cpp" />
@@ -751,6 +752,7 @@ call "$(ProjectDir)build_webm.cmd" $(Configuration) $(PlatformToolset) "$(Projec
     <ClInclude Include="src\ketchup\backends\ketchup_arcade_regions.h" />
     <ClInclude Include="src\ketchup\backends\ketchup_arcade_host.h" />
     <ClInclude Include="src\ketchup\core\ketchup_assets.h" />
+    <ClInclude Include="src\ketchup\core\ketchup_scripts.h" />
     <ClInclude Include="src\ketchup\core\ketchup_native_file.h" />
     <ClInclude Include="src\ketchup\backends\ketchup_gdarius_rom.h" />
     <ClInclude Include="src\ketchup\backends\ketchup_darius_rom.h" />

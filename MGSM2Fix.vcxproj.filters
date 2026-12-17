@@ -303,6 +303,9 @@
     <ClCompile Include="src\ketchup\core\ketchup_assets.cpp">
       <Filter>Ketchup\Core</Filter>
     </ClCompile>
+    <ClCompile Include="src\ketchup\core\ketchup_scripts.cpp">
+      <Filter>Ketchup\Core</Filter>
+    </ClCompile>
     <ClCompile Include="src\extern\spdlog\src\spdlog.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -1366,6 +1369,9 @@
       <Filter>Ketchup\Backends</Filter>
     </ClInclude>
     <ClInclude Include="src\ketchup\core\ketchup_assets.h">
+      <Filter>Ketchup\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\core\ketchup_scripts.h">
       <Filter>Ketchup\Core</Filter>
     </ClInclude>
     <ClInclude Include="src\ketchup\core\ketchup_native_file.h">

@@ -133,6 +133,9 @@ void M2Config::Load()
         if (ini.sections["Ketchup"].contains("AssetOverlays")
             && !inipp::get_value(ini.sections["Ketchup"], "AssetOverlays", bKetchupAssets))
             throw std::invalid_argument("[Ketchup] AssetOverlays must be a boolean");
+        if (ini.sections["Ketchup"].contains("Scripts")
+            && !inipp::get_value(ini.sections["Ketchup"], "Scripts", bKetchupScripts))
+            throw std::invalid_argument("[Ketchup] Scripts must be a boolean");
         inipp::get_value(ini.sections["Ketchup"], "InventoryDirectory", sKetchupInventoryDirectory);
     }
     catch (const std::invalid_argument &error)
@@ -319,6 +322,7 @@ void M2Config::Load()
             MGS1OfficialTextures::Keys[i], mOfficialTextures.enabled[i]);
     spdlog::info("[Config] bKetchupEnabled: {}", bKetchupEnabled);
     spdlog::info("[Config] bKetchupAssets: {}", bKetchupAssets);
+    spdlog::info("[Config] bKetchupScripts: {}", bKetchupScripts);
     if (!sKetchupInventoryDirectory.empty())
         spdlog::info("[Config] sKetchupInventoryDirectory: {}", sKetchupInventoryDirectory);
     spdlog::info("[Config] bExternalEnabled: {}", bExternalEnabled);
