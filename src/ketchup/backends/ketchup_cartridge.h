@@ -75,7 +75,16 @@ namespace Ketchup::CartridgePatches
                                                   bytes.begin());
                                           } };
                 const auto decoded = DecodePatch(patch.format, inputs.assets.at(patch.file), &source, {}, limit);
-                const auto size = decoded.targetSize.value_or(current.size());
+                auto size = decoded.targetSize.value_or(current.size());
+                // IPS has no target size: as with other IPS patchers, writes past the end grow the image.
+                if (!decoded.targetSize && (patch.format == PatchFormat::Ips || patch.format == PatchFormat::Ips32)) {
+                    for (const auto & write : decoded.writes) {
+                        if (write.offset > limit || write.bytes.size() > limit - write.offset) {
+                            throw std::invalid_argument("Cartridge patches cannot shrink or exceed the backend image limit");
+                        }
+                        size = (std::max)(size, write.offset + write.bytes.size());
+                    }
+                }
                 if (size < current.size() || size > limit) {
                     throw std::invalid_argument("Cartridge patches cannot shrink or exceed the backend image limit");
                 }

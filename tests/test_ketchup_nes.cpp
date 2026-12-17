@@ -305,6 +305,18 @@ static void TestGrowth()
         tooBig[4] = 32;
         const auto invalid = fixture.Package("too-big", "bps", Bps(fixture.source, tooBig));
         Reject([&] { NES::Compile(fixture.Inputs({invalid}), fixture.source, fixture.identity); });
+        if (!chr)
+        {
+            // IPS writes past the end grow the image, zero-filling any gap, as other IPS patchers do.
+            Bytes ips {'P', 'A', 'T', 'C', 'H', 0, 0, 4, 0, 1, 16, 0x04, 0x00, 0x0F, 0, 1, 0xA5, 'E', 'O', 'F'};
+            auto expected = fixture.source;
+            expected.resize(0x40010);
+            expected[4] = 16;
+            expected.back() = 0xA5;
+            const auto loose = fixture.Package("ips-growth", "ips", ips);
+            Require(NES::Compile(fixture.Inputs({loose}), fixture.source, fixture.identity) == expected,
+                "IPS writes past the end did not grow the NES image");
+        }
     }
 }
 
