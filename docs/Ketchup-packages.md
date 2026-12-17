@@ -11,7 +11,9 @@ Put each package in its own folder inside the game's mod folder,
 `mods\<title>\<version>\MyMod\`. The folder names are the ones each collection
 uses internally for its games and versions, the same scheme MGS1 mods already
 use. When all of a title's versions run the same game data (they differ only in
-region settings or controls), the title has no version folder.
+region settings or controls), the title has no version folder. Each supported
+game's folder is created when the game starts, so you only need to add your
+package folder inside it.
 
 **METAL GEAR SOLID: Master Collection**
 

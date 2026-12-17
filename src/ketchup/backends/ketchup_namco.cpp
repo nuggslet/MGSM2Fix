@@ -72,11 +72,27 @@ namespace
             Backend::Hook(Hooks(), bindings, LoadNESKey, LoadNES, collection.label);
         });
     }
+
+    void CreateCollectionFolders(const Collection & collection)
+    {
+        Backend::CreateModFolders(
+            collection.target, collection.profiles, [](const auto & profile) { return profile.release; });
+    }
 } // namespace
+
+void KetchupNamco1::CreateFolders()
+{
+    CreateCollectionFolders(Vol1);
+}
 
 void KetchupNamco1::Load()
 {
     Install(Vol1);
+}
+
+void KetchupNamco2::CreateFolders()
+{
+    CreateCollectionFolders(Vol2);
 }
 
 void KetchupNamco2::Load()

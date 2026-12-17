@@ -60,6 +60,11 @@ namespace
     }
 } // namespace
 
+void KetchupNES::CreateFolders()
+{
+    Backend::CreateModFolders(Target, NES::Profiles, [](const auto & profile) { return profile.release; });
+}
+
 void KetchupNES::Load()
 {
     const bool installed =

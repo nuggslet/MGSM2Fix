@@ -523,6 +523,11 @@ namespace
     }
 } // namespace
 
+void KetchupGradiusArcade::CreateFolders()
+{
+    Backend::CreateModFolders(Target, Gradius::Profiles, [](const auto & profile) { return profile.title.directory; });
+}
+
 void KetchupGradiusArcade::Load()
 {
     if (RomView) {

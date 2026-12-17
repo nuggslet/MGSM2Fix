@@ -41,6 +41,11 @@ namespace
     }
 } // namespace
 
+void KetchupGradius::CreateFolders()
+{
+    Backend::CreateModFolders(Target, Gradius::Profiles, [](const auto & profile) { return profile.release; });
+}
+
 void KetchupGradius::Load()
 {
     Backend::Install(Target, Hooks(), Ketchup::NativeBindings::Profiles::Gradius::profile, [](const auto & bindings) {

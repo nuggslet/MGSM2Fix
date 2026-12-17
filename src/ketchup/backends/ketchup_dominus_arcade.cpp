@@ -383,6 +383,12 @@ namespace
     }
 } // namespace
 
+void KetchupDominusArcade::CreateFolders()
+{
+    Backend::CreateModFolders(
+        Target, std::array { Dominus::Title }, [](const auto & title) { return title.directory; });
+}
+
 void KetchupDominusArcade::Load()
 {
     if (Registration) {

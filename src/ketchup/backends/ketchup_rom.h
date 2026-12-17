@@ -9,6 +9,9 @@ namespace Ketchup::Cartridges
     inline constexpr size_t ImageLimit = 8 * 1024 * 1024;
     inline constexpr size_t HeaderStart = 0x100, HeaderEnd = 0x14D;
     inline constexpr std::string_view CompilerVersion = "Ketchup gb-rom v3 native trap relocations";
+    // Ghost Babel's Japanese and European cartridges, by mod folder below mods\.
+    inline constexpr std::array<std::string_view, 2> Releases { "MGBC2_GhostBabel\\GhostBabel_JP",
+        "MGBC2_GhostBabel\\GhostBabel_EU" };
 
     inline unsigned char HeaderChecksum(std::span<const unsigned char> bytes)
     {
@@ -97,7 +100,7 @@ namespace Ketchup::Cartridges
         if (original[0x147] != 0x1B || (id != 0x565E && id != 0x7499)) {
             throw std::invalid_argument("Unsupported Ghost Babel cartridge identity or mapper");
         }
-        Identity result { id == 0x565E ? "MGBC2_GhostBabel\\GhostBabel_JP" : "MGBC2_GhostBabel\\GhostBabel_EU", id == 0x565E ? "ghost-babel-gb-jp" : "ghost-babel-gb-eu",
+        Identity result { std::string(Releases[id == 0x565E ? 0 : 1]), id == 0x565E ? "ghost-babel-gb-jp" : "ghost-babel-gb-eu",
             Sha256Of(original), original.size(), {} };
         std::copy_n(original.begin() + HeaderStart, result.header.size(), result.header.begin());
         return result;

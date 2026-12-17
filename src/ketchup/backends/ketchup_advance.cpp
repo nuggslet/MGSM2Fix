@@ -57,6 +57,11 @@ namespace
     }
 } // namespace
 
+void KetchupAdvance::CreateFolders()
+{
+    Backend::CreateModFolders(Target, Advance::Profiles, [](const auto & profile) { return profile.release; });
+}
+
 void KetchupAdvance::Load()
 {
     Backend::Install(Target, Hooks(), Ketchup::NativeBindings::Profiles::Advance::profile, [](const auto & bindings) {

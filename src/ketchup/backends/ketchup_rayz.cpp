@@ -539,6 +539,11 @@ namespace
     }
 } // namespace
 
+void KetchupRayz::CreateFolders()
+{
+    Backend::CreateModFolders(Target, Rayz::Titles, [](const auto & title) { return title.directory; });
+}
+
 void KetchupRayz::Load()
 {
     // Packages come first so that a game without mods is never inspected at all.

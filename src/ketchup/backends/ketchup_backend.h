@@ -30,6 +30,22 @@ namespace Ketchup::Backend
         return GameRoot() / L"mods";
     }
 
+    // Creates each title's mod folder up front, as MGS1 does, so players don't have to work out its name.
+    // `folder` gives a title's path below mods\. An empty folder holds no mods, so nothing else changes.
+    template<class Titles, class Folder>
+    void CreateModFolders(const Target & target, const Titles & titles, Folder folder)
+    {
+        for (const auto & title : titles) {
+            const auto name = folder(title);
+            std::error_code error;
+            std::filesystem::create_directories(ModRoot() / std::filesystem::path(name), error);
+            if (error) {
+                spdlog::warn("[Ketchup] {} Could not create the mod folder mods\\{}: {}.", target.tag, name,
+                    error.message());
+            }
+        }
+    }
+
     // An absent folder means no mods; anything else in its place is a mistake worth reporting.
     inline bool HasDirectory(const std::filesystem::path & path)
     {

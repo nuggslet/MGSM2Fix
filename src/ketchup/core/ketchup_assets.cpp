@@ -139,6 +139,14 @@ namespace Ketchup::Assets
 
     void Load()
     {
+        if (M2Fix::Game() != M2FixGame::MGS1in4) {
+            std::error_code error;
+            std::filesystem::create_directories(
+                M2Hook::GetInstance().ModuleLocation().parent_path() / L"mods" / L"ASSETS", error);
+            if (error) {
+                spdlog::warn("[Ketchup] [Assets] Could not create the mod folder mods\\ASSETS: {}.", error.message());
+            }
+        }
         if (!M2Config::bKetchupAssets) {
             return;
         }

@@ -82,6 +82,12 @@ namespace
     }
 } // namespace
 
+void KetchupAnniversary::CreateFolders()
+{
+    Backend::CreateModFolders(
+        Target, Ketchup::Anniversary::Profiles, [](const auto & profile) { return profile.release; });
+}
+
 void KetchupAnniversary::Load()
 {
     Backend::Install(

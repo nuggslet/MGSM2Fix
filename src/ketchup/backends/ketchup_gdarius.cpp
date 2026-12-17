@@ -107,12 +107,13 @@ namespace
     }
 
     // Boot RAM and disc mods share the collection's single CONSUMER folder.
+    constexpr std::array<std::string_view, 1> ConsumerFolder { "GDarius\\CONSUMER" };
     const std::array<Packages::Target, 2> Consumer { Packages::Target { "psx-memory", "g-darius-psx-jp-memory" },
         Packages::Target { "psx-disc", "g-darius-psx-jp" } };
 
     std::optional<Packages::Inputs> LoadInputs(const Packages::Target & target)
     {
-        const auto path = Backend::ModRoot() / L"GDarius" / L"CONSUMER";
+        const auto path = Backend::ModRoot() / ConsumerFolder[0];
         if (!Backend::HasDirectory(path)) {
             return {};
         }
@@ -308,6 +309,11 @@ namespace
         return result;
     }
 } // namespace
+
+void KetchupGDarius::CreateFolders()
+{
+    Backend::CreateModFolders(Target, ConsumerFolder, [](std::string_view folder) { return folder; });
+}
 
 void KetchupGDarius::Load()
 {

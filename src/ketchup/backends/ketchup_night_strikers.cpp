@@ -284,6 +284,13 @@ namespace
     }
 } // namespace
 
+void KetchupNightStrikers::CreateFolders()
+{
+    const auto release = [](const auto & profile) { return profile.release; };
+    Backend::CreateModFolders(Target, Night::Profiles, release);
+    Backend::CreateModFolders(Target, MCD::Profiles, release);
+}
+
 void KetchupNightStrikers::Load()
 {
     const bool installed = Backend::Install(

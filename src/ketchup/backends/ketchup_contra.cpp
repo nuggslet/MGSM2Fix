@@ -84,6 +84,11 @@ namespace
     }
 } // namespace
 
+void KetchupContra::CreateFolders()
+{
+    Backend::CreateModFolders(Target, Contra::Profiles, [](const auto & profile) { return profile.release; });
+}
+
 void KetchupContra::Load()
 {
     Backend::Install(Target, Hooks(), Ketchup::NativeBindings::Profiles::Contra::profile, [](const auto & bindings) {

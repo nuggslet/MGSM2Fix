@@ -320,6 +320,11 @@ namespace
     }
 } // namespace
 
+void KetchupContraArcade::CreateFolders()
+{
+    Backend::CreateModFolders(Target, Contra::Profiles, [](const auto & profile) { return profile.title.directory; });
+}
+
 void KetchupContraArcade::Load()
 {
     // Packages come first: with none enabled the executable is not even inspected.

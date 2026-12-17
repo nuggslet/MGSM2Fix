@@ -236,6 +236,11 @@ namespace
     }
 } // namespace
 
+void KetchupGB::CreateFolders()
+{
+    Backend::CreateModFolders(Target, Cartridges::Releases, [](std::string_view folder) { return folder; });
+}
+
 void KetchupGB::Load()
 {
     const bool installed =

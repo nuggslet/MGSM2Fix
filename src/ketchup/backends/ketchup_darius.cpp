@@ -590,6 +590,11 @@ namespace
     }
 } // namespace
 
+void KetchupDarius::CreateFolders()
+{
+    Backend::CreateModFolders(Target, Darius::Titles, [](const auto & title) { return title.directory; });
+}
+
 void KetchupDarius::Load()
 {
     // Packages come first: a game without mods never has its native image observed.

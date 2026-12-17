@@ -22,6 +22,7 @@ public:
     class Name : public KetchupBackend<Name> \
     { \
     public: \
+        static void CreateFolders(); \
         virtual void Load() override; \
     }
 

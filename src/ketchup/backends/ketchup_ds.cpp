@@ -64,7 +64,7 @@ namespace
 
         auto packages = Packages::Discover(mods);
         if (packages.empty()) {
-            spdlog::info("[Ketchup] [DS] {}: no mods enabled.", title.id);
+            spdlog::debug("[Ketchup] [DS] {}: no mods enabled.", title.id);
             return {};
         }
 
@@ -239,6 +239,11 @@ namespace
             RejectLiterals);
     }
 } // namespace
+
+void KetchupDS::CreateFolders()
+{
+    Backend::CreateModFolders(Target, DS::Titles, [](const auto & title) { return std::string(title.id) + "DS"; });
+}
 
 void KetchupDS::Load()
 {

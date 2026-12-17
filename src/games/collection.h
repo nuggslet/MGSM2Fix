@@ -15,9 +15,10 @@ public:
         return instance;
     }
 
-    // [Ketchup] Enabled is the one switch for every native backend.
+    // Mod folders are always created, as MGS1's are; [Ketchup] Enabled is the one switch for every native backend.
     virtual void Load() override
     {
+        (Backends::CreateFolders(), ...);
         if (M2Config::bKetchupEnabled) {
             (Backends::LoadInstance(), ...);
         }

@@ -138,14 +138,14 @@ A package is a folder containing a `ketchup.json` file and its patches (PPF3, IP
 ```
   mods\AkumajouDraculaFc\USA\MyMod\ketchup.json
 ```
-The game folders use each collection's own internal names.
+The game folders use each collection's own internal names, and are created when the game starts.
 See [Making Ketchup mod packages](docs/Ketchup-packages.md) for the folder of each game and how to write `ketchup.json`,
 and the [Ketchup collection notes](docs/Ketchup-collections.md) for what each collection supports.
 
 Arcade mods that change program code run on a generic CPU core and may be slower.
 
 ### Asset overlays
-With `AssetOverlays = true` under `[Ketchup]`, replacement game assets can be loaded from `mods\ASSETS\<mod name>\json\` or `mods\ASSETS\<mod name>\raw\`.
+With `AssetOverlays = true` under `[Ketchup]`, replacement game assets can be loaded from `mods\ASSETS\<mod name>\json\` or `mods\ASSETS\<mod name>\raw\`. The `mods\ASSETS` folder is created when the game starts.
 See [archive asset overlays](docs/Ketchup-collections.md#archive-asset-overlays) for the details.
 
 ## Integral English text

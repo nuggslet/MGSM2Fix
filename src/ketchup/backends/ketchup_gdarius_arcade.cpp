@@ -297,6 +297,11 @@ namespace
     }
 } // namespace
 
+void KetchupGDariusArcade::CreateFolders()
+{
+    Backend::CreateModFolders(Target, GDarius::ArcadeTitles, [](const auto & title) { return title.directory; });
+}
+
 void KetchupGDariusArcade::Load()
 {
     // Packages come first: a game without mods never has its native image observed.

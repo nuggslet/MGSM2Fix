@@ -383,6 +383,11 @@ namespace
     }
 } // namespace
 
+void KetchupNightStrikersArcade::CreateFolders()
+{
+    Backend::CreateModFolders(Target, Night::Profiles, [](const auto & profile) { return profile.title.directory; });
+}
+
 void KetchupNightStrikersArcade::Load()
 {
     // Packages come first: with none enabled the executable is not even inspected.
