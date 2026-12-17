@@ -183,6 +183,59 @@ static void TestLayout()
     Reject([&] { NES::ValidateImage(jp); });
 }
 
+static void TestMapperChange()
+{
+    for (const bool chr : {false, true})
+    {
+        const auto source = Rom(chr);
+        const auto identity = Identity(source);
+        auto mmc3 = source;
+        mmc3[6] = 0x41;
+        identity.CheckOutput(mmc3);
+        auto invalid = mmc3;
+        invalid[6] |= 0x08;
+        Reject([&] { identity.CheckOutput(invalid); });
+        invalid = mmc3;
+        invalid[5] ^= 1;
+        Reject([&] { identity.CheckOutput(invalid); });
+        for (const int mapper : {0x01, 0x51, 0x71})
+        {
+            invalid = source;
+            invalid[6] = static_cast<unsigned char>(mapper);
+            Reject([&] { identity.CheckOutput(invalid); });
+        }
+        invalid = source;
+        invalid[6] ^= 0x01;
+        Reject([&] { identity.CheckOutput(invalid); });
+        invalid = source;
+        invalid[6] = chr ? 0x21 : 0x11;
+        if (chr) Reject([&] { identity.CheckOutput(invalid); });
+        else identity.CheckOutput(invalid);
+    }
+
+    auto jp = Rom();
+    jp[7] = 8;
+    jp[8] = 0x20;
+    const auto identity = Identity(jp);
+    auto mmc3 = jp;
+    mmc3[6] = 0x41;
+    mmc3[8] = 0x00;
+    identity.CheckOutput(mmc3);
+    mmc3[7] = 0;
+    Reject([&] { identity.CheckOutput(mmc3); });
+
+    Fixture fixture;
+    const auto mapper = fixture.Package("mmc3", "ips", Flat(6, 0x41));
+    auto target = fixture.source;
+    target[6] = 0x41;
+    Require(NES::Compile(fixture.Inputs({mapper}), fixture.source, fixture.identity) == target,
+        "NES mapper-changing package was not compiled");
+    const auto other = fixture.Package("other", "ips", Flat(0x4000, fixture.source[0x4000]));
+    Reject([&] { NES::Compile(fixture.Inputs({mapper, other}), fixture.source, fixture.identity); });
+    Require(NES::Compile(fixture.Inputs({other}), fixture.source, fixture.identity) == fixture.source,
+        "Unchanged NES mapper package was rejected");
+}
+
 static void TestCompilation()
 {
     Fixture fixture;
@@ -280,7 +333,7 @@ static void TestCache()
     write();
     Reject([&] { NES::BuildOrLoad(inputs, fixture.source, fixture.identity, directory, cleanup); });
     bytes.back() ^= 1;
-    bytes[136 + 6] ^= 0x10;
+    bytes[136 + 6] ^= 0x01;
     const auto hash = Sha256Of(std::span<const unsigned char>(bytes).subspan(136));
     std::copy(hash.begin(), hash.end(), bytes.begin() + 72);
     write();
@@ -334,7 +387,7 @@ static void TestReader()
 
 static void CompileNativeProof(std::string_view mode)
 {
-    Require(mode == "baseline" || mode == "fixed" || mode == "grown", "Unknown native proof mode");
+    Require(mode == "baseline" || mode == "fixed" || mode == "grown" || mode == "mmc3", "Unknown native proof mode");
     Require(_setmode(_fileno(stdin), _O_BINARY) != -1 && _setmode(_fileno(stdout), _O_BINARY) != -1,
         "Could not select binary proof pipes");
     Fixture fixture;
@@ -345,6 +398,7 @@ static void CompileNativeProof(std::string_view mode)
     fixture.identity = NES::Identify(fixture.source);
     auto target = fixture.source;
     if (mode == "fixed") target[0x4010] ^= 0x40;
+    if (mode == "mmc3") target[6] = static_cast<unsigned char>((target[6] & 0x01) | 0x40);
     if (mode == "grown")
     {
         target.insert(target.begin() + 0x20010, fixture.source.begin() + 16, fixture.source.begin() + 0x20010);
@@ -364,8 +418,9 @@ int main(int argc, char **argv) try
         CompileNativeProof(argv[2]);
         return 0;
     }
-    Require(argc == 1, "Use no arguments for data-free checks or --compile-proof baseline|fixed|grown");
+    Require(argc == 1, "Use no arguments for data-free checks or --compile-proof baseline|fixed|grown|mmc3");
     TestLayout();
+    TestMapperChange();
     TestCompilation();
     TestGrowth();
     TestCache();
@@ -373,7 +428,7 @@ int main(int argc, char **argv) try
     TestReader();
     std::cout << "Native x64 archive reader ownership and restoration passed.\n";
 #endif
-    std::cout << "NES cartridge formats, composition, compact PRG growth and cache passed.\n";
+    std::cout << "NES cartridge formats, composition, mapper changes, compact PRG growth and cache passed.\n";
     return 0;
 }
 catch (const std::exception &error)

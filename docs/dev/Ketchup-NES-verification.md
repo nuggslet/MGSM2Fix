@@ -113,14 +113,21 @@ a partially initialized machine.
 - Binary PPF3, IPS, IPS32, BPS and xdelta/VCDIFF actions.
 - Independent packages decode against the same source baseline; actions within
   one package are ordered. Compatible writes coalesce; differing claims reject.
-- Exactly one enabled package may expand PRG from 128 to 256 KiB.
-- Mapper 2 for Metal Gear and mapper 1 for Snake's Revenge remain unchanged.
-- Only header byte 4, the PRG bank count, may change. CHR size/content location,
-  mapper metadata, mirroring, save flags and all other header bytes must obey
-  the original layout. CHR contents may be patched but CHR may not grow.
+- Exactly one enabled package may expand PRG from 128 to 256 KiB or change
+  the mapper.
+- The target mapper must be 1 to 4 (MMC1, UxROM, CNROM, MMC3); mapper 2 still
+  requires CHR RAM. The native loader also accepts other mappers, but only
+  these are bounded by this adapter.
+- Header byte 4, the PRG bank count, may change. When the mapper changes, the
+  mapper nibbles, mirroring and battery bits of byte 6 and the NES 2.0
+  submapper nibble of byte 8 may change too. A mirroring/battery change without
+  a mapper change, four-screen, trainer, the NES 2.0 marker, CHR size and all
+  other header bytes must obey the original layout. Without the battery bit the
+  native loader simply allocates no SRAM. CHR contents may be patched but CHR
+  may not grow.
 - The target must include correctly relocated CHR bytes after its expanded PRG,
   and valid guest code/fixed-bank vectors. Ketchup does not infer a code relocation.
-- No ROM shrinkage, trainers, mapper changes, DS/PSX resource actions or GB
+- No ROM shrinkage, trainers, other mappers, DS/PSX resource actions or GB
   trap metadata. No claim of support for other NES collections.
 
 The bounded expansion fixture inserts 128 KiB through BPS source-copy commands,
@@ -172,8 +179,11 @@ bus/cache notifications are isolated. The loader, header parsing, source reads,
 mapper creation/commands and bank-pointer selection execute original code.
 This is not a full emulator boot or live hook/load test.
 
-Both x64/Win32 data-free suites and Release builds pass. Nine executable-backed
-loads pass (three originals times baseline/fixed/grown).
+Both x64/Win32 data-free suites and Release builds pass. Twelve executable-backed
+loads pass (three originals times baseline/fixed/grown/MMC3). The MMC3 case
+converts each original to battery-less mapper 4, checks the native MMC3 command
+(RVA `0x7D890`) and switches both PRG windows through R6/R7. The x64 suite and
+verifier were re-run for the mapper change; Win32 was not.
 
 ## Live acceptance still required
 

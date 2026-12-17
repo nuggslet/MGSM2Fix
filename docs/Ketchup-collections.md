@@ -397,12 +397,15 @@ not an arbitrary retail dump. Normal collection boot patches change RAM and
 remain untouched.
 
 Fixed-size packages compose. With exactly one enabled package, PRG can grow
-from 128 to **256 KiB**, keeping the mapper, CHR, save layout and all header
-bytes except the PRG-size byte unchanged. BPS/xdelta source copies can insert
-banks and move the CHR tail without a giant positional patch. Authors must
-provide a valid expanded ROM, including placement of fixed-bank code/vectors;
-Ketchup does not relocate guest code automatically. Mapper changes, CHR
-growth, trainers, ROM shrinkage and other collections are unsupported.
+from 128 to **256 KiB**, and the cartridge can switch to another mapper the
+collection runs (1 to 4: MMC1, UxROM, CNROM or MMC3), e.g. a UxROM-to-MMC3
+conversion. Mirroring, battery and NES 2.0 submapper bits may change only with
+the mapper; CHR size, four-screen, trainer and other header bytes stay
+unchanged. BPS/xdelta source copies can insert banks and move the CHR tail
+without a giant positional patch. Authors must provide a valid expanded or
+converted ROM, including placement of fixed-bank code/vectors; Ketchup does not
+relocate guest code automatically. Other mappers, CHR growth, trainers, ROM
+shrinkage and other collections are unsupported.
 
 Malformed packages or caches reject the whole title transaction before native
 publication, with an explicit error and original loading preserved. Disabled,

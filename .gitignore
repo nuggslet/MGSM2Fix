@@ -383,3 +383,4 @@ tools/integral-english/*.png
 tools/integral-english/*.jpg
 
 !tests/includes.rsp
+.vscode

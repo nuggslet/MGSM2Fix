@@ -195,11 +195,21 @@ class Native:
         self.check_banks(prg, prg_size, 0, prg_size // 0x4000 - 1)
         mapper = self.r64(MACHINE + 88)
         mapper_id = (image[6] >> 4) | (image[7] & 0xF0)
-        assert self.r64(mapper) == self.base + (0x7D060 if mapper_id == 2 else 0x7D3C0)
+        command = {1: 0x7D3C0, 2: 0x7D060, 4: 0x7D890}[mapper_id]
+        assert self.r64(mapper) == self.base + command
         self.w32(OUT, 0xE000)
         self.w32(OUT + 8, prg_size // 0x4000 - 2)
         if mapper_id == 2:
             self.call(0x7D060, mapper, 6, OUT)
+        elif mapper_id == 4:
+            # MMC3 R6/R7 select the two switchable 8 KiB windows.
+            for register in (6, 7):
+                self.w32(OUT, 0x8000)
+                self.w32(OUT + 8, register)
+                self.call(command, mapper, 6, OUT)
+                self.w32(OUT, 0x8001)
+                self.w32(OUT + 8, (prg_size // 0x4000 - 2) * 2 + register - 6)
+                self.call(command, mapper, 6, OUT)
         else:
             for bit in range(5):
                 self.w32(OUT + 8, ((prg_size // 0x4000 - 2) >> bit) & 1)
@@ -232,7 +242,9 @@ def main():
             fixed[0x4010] ^= 0x40
             grown = bytearray(source[:0x20010] + source[16:0x20010] + source[0x20010:])
             grown[4] = 16
-            for mode, expected in [("baseline", source), ("fixed", fixed), ("grown", grown)]:
+            mmc3 = bytearray(source)
+            mmc3[6] = (mmc3[6] & 0x01) | 0x40
+            for mode, expected in [("baseline", source), ("fixed", fixed), ("grown", grown), ("mmc3", mmc3)]:
                 compiled = subprocess.run(
                     [str(args.compiler), "--compile-proof", mode], input=source, capture_output=True, check=True)
                 image = compiled.stdout
