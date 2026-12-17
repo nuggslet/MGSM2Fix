@@ -163,7 +163,7 @@ namespace
             return {};
         }
 
-        auto packages = Packages::Discover(directory);
+        auto packages = Packages::Discover(directory, true);
         if (std::none_of(packages.begin(), packages.end(), [](const auto & package) { return package.enabled; })) {
             return {};
         }

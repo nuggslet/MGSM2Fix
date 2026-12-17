@@ -82,6 +82,8 @@ namespace Ketchup::Packages
         // Mod folder the package was found in, relative to mods\; empty when not discovered.
         std::string folder;
         bool enabled;
+        // Patch files found without a ketchup.json; see Discover.
+        bool loose = false;
         std::vector<std::string> dependencies;
         std::vector<BinaryPatch> patches;
         std::vector<Authoring::RecipeEdit> resources;
@@ -98,7 +100,10 @@ namespace Ketchup::Packages
     std::vector<Package> Select(std::vector<Package> packages);
     // Display label for logs: name (or id), version and author.
     std::string Describe(const Package & package);
-    std::vector<Package> Discover(const std::filesystem::path & root);
+    // Each subfolder of `root` with a ketchup.json is a package. With `loosePatches`, for games whose
+    // patches apply to one whole image, so is a subfolder of patch files without one, and so are any
+    // patch files directly in `root`; either way they apply in file-name order.
+    std::vector<Package> Discover(const std::filesystem::path & root, bool loosePatches = false);
 
     struct Inputs
     {

@@ -209,7 +209,27 @@ static void TestMinimalManifest()
         std::ofstream(mods / L"my-mod" / L"ketchup.json", std::ios::binary).write(text.data(), text.size());
     }
     const auto discovered = Discover(mods);
+    std::filesystem::create_directories(mods / L"Metal Gear DX");
+    for (const auto & file : {mods / L"b.ips", mods / L"A.ips", mods / L"readme.txt", mods / L"Metal Gear DX" / L"dx.bps"}) {
+        std::ofstream(file, std::ios::binary).write("x", 1);
+    }
+    Require(Discover(mods).size() == 1, "Patch files without a manifest were loaded where they are not supported");
+    const auto loose = Discover(mods, true);
     std::filesystem::remove_all(root);
+    const auto found = [&](std::string_view id) {
+        return std::find_if(loose.begin(), loose.end(), [&](const auto & p) { return p.id == id; });
+    };
+    Require(loose.size() == 3 && found("metal-gear-dx") != loose.end() && found("loose-patches") != loose.end(),
+        "Patch files without a manifest were not discovered");
+    const auto & direct = *found("loose-patches");
+    Require(direct.patches.size() == 2 && direct.patches[0].file.filename() == L"A.ips"
+        && direct.patches[1].file.filename() == L"b.ips" && direct.patches[0].format == PatchFormat::Ips,
+        "Loose patch files were not applied in file-name order");
+    Require(Load({*found("metal-gear-dx")}, gb, [&](const auto &) { return ips; }).packages[0].backend == "gb-rom",
+        "A folder of patch files did not take its target from the game folder");
+    const auto sharedLoose = RejectMessage([&] { ForGame({direct}, shared[0], shared); });
+    Require(sharedLoose.find("ketchup.json") != std::string::npos && sharedLoose.find("wolf-jp, wolf-us") != std::string::npos,
+        "A shared folder accepted patch files that cannot say which game they are for");
     const auto wrong = RejectMessage([&] { Load(discovered, {"nes-rom", "wolf-jp", gb.sourceSha256, gb.baselineSha256}, [&](const auto &) { return ips; }); });
     Require(wrong.find("is for wolf-us, but this folder (OpWolfFC) is for wolf-jp") != std::string::npos,
         "Game mismatches do not name the mod folder");

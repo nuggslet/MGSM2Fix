@@ -89,6 +89,26 @@ namespace Ketchup::Packages
             return std::string(where) + "[" + std::to_string(index) + "]";
         }
 
+        std::optional<PatchFormat> ExtensionFormat(const std::filesystem::path & file)
+        {
+            const auto extension = AsciiLower(PathText(file.extension()));
+            constexpr std::pair<std::string_view, std::string_view> Extensions[] {
+                { ".ppf", "ppf3" },
+                { ".ips", "ips" },
+                { ".ips32", "ips32" },
+                { ".bps", "bps" },
+                { ".xdelta", "xdelta" },
+                { ".xdelta3", "xdelta" },
+                { ".vcdiff", "xdelta" },
+            };
+            for (const auto & [suffix, name] : Extensions) {
+                if (extension == suffix) {
+                    return ParsePatchFormat(name);
+                }
+            }
+            return {};
+        }
+
         std::string Hash(const Json & value, const std::string & where)
         {
             const auto text = JsonText(value, where);
@@ -112,21 +132,8 @@ namespace Ketchup::Packages
 
         PatchFormat FormatFromExtension(const std::string & file, const std::string & where)
         {
-            const auto extension =
-                AsciiLower(PathText(std::filesystem::path(std::u8string(file.begin(), file.end())).extension()));
-            constexpr std::pair<std::string_view, std::string_view> Extensions[] {
-                { ".ppf", "ppf3" },
-                { ".ips", "ips" },
-                { ".ips32", "ips32" },
-                { ".bps", "bps" },
-                { ".xdelta", "xdelta" },
-                { ".xdelta3", "xdelta" },
-                { ".vcdiff", "xdelta" },
-            };
-            for (const auto & [suffix, name] : Extensions) {
-                if (extension == suffix) {
-                    return ParsePatchFormat(name);
-                }
+            if (const auto format = ExtensionFormat(std::filesystem::path(std::u8string(file.begin(), file.end())))) {
+                return *format;
             }
             throw std::invalid_argument(where + ": cannot tell the patch format of \"" + file
                 + "\" from its extension; add \"format\" (ppf3, ips, ips32, bps or xdelta)");
@@ -503,22 +510,74 @@ namespace Ketchup::Packages
         return package.folder.empty() ? "this folder" : "this folder (" + package.folder + ")";
     }
 
-    std::vector<Package> Discover(const std::filesystem::path & root)
+    // Patch files found without a ketchup.json form a package of their own, applied in file-name order.
+    static std::optional<Package> LoosePackage(const std::filesystem::path & directory, std::string id, std::string name)
+    {
+        std::vector<std::filesystem::path> files;
+        for (const auto & entry : std::filesystem::directory_iterator(directory)) {
+            if (entry.is_regular_file() && ExtensionFormat(entry.path())) {
+                files.push_back(std::filesystem::absolute(entry.path()).lexically_normal());
+            }
+        }
+        if (files.empty()) {
+            return {};
+        }
+        if (files.size() > 1024) {
+            throw std::out_of_range("At most 1024 patch files are supported in one folder");
+        }
+        std::sort(files.begin(), files.end());
+        Package package;
+        package.id = std::move(id);
+        package.name = std::move(name);
+        package.enabled = true;
+        package.loose = true;
+        for (const auto & file : files) {
+            package.patches.push_back({ *ExtensionFormat(file), file, {} });
+        }
+        return package;
+    }
+
+    // A package id for a folder name: lowercase, with anything else an id cannot hold replaced by '-'.
+    static std::string FolderId(const std::filesystem::path & folder)
+    {
+        auto id = AsciiLower(PathText(folder.filename()));
+        for (auto & c : id) {
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-')) {
+                c = '-';
+            }
+        }
+        id.resize(std::min<size_t>(id.size(), 80));
+        return ValidId(id) ? id : "patches";
+    }
+
+    std::vector<Package> Discover(const std::filesystem::path & root, bool loosePatches)
     {
         std::vector<Package> packages;
         const auto folder = FolderLabel(root);
         size_t count = 0;
+        const auto add = [&](Package package) {
+            if (++count > 128) {
+                throw std::out_of_range("At most 128 package directories are supported");
+            }
+            packages.push_back(std::move(package));
+            packages.back().folder = folder;
+        };
         for (const auto & entry : std::filesystem::directory_iterator(root)) {
             if (entry.is_directory()) {
                 const auto manifest = entry.path() / L"ketchup.json";
-                if (!std::filesystem::exists(manifest)) {
-                    continue;
+                if (std::filesystem::exists(manifest)) {
+                    add(Parse(ReadBytes(manifest, 1024 * 1024), manifest));
+                } else if (loosePatches) {
+                    const auto name = PathText(entry.path().filename());
+                    if (auto package = LoosePackage(entry.path(), FolderId(entry.path()), name)) {
+                        add(std::move(*package));
+                    }
                 }
-                if (++count > 128) {
-                    throw std::out_of_range("At most 128 package directories are supported");
-                }
-                packages.push_back(Parse(ReadBytes(manifest, 1024 * 1024), manifest));
-                packages.back().folder = folder;
+            }
+        }
+        if (loosePatches) {
+            if (auto package = LoosePackage(root, "loose-patches", "Loose patches")) {
+                add(std::move(*package));
             }
         }
         return Select(std::move(packages));
@@ -545,6 +604,11 @@ namespace Ketchup::Packages
             }
             const bool mine = fits(package, game);
             if (mine && matches > 1) {
+                if (package.loose) {
+                    throw std::invalid_argument(package.name + ": " + InFolder(package)
+                        + " holds more than one game, so these patches need a ketchup.json that sets target.game to one "
+                          "of: " + candidates);
+                }
                 throw std::invalid_argument(
                     package.id + ": " + InFolder(package) + " holds more than one game; set target.game to one of: "
                     + candidates);

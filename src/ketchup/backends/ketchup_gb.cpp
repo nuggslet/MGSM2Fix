@@ -126,7 +126,7 @@ namespace
             return {};
         }
 
-        auto packages = Packages::Discover(root);
+        auto packages = Packages::Discover(root, true);
         if (std::none_of(packages.begin(), packages.end(), [](const auto & package) { return package.enabled; })) {
             return {};
         }

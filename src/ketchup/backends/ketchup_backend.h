@@ -78,7 +78,7 @@ namespace Ketchup::Backend
 
         const std::string hash(profile.sourceSha256);
         const Packages::Target game { std::string(backend), std::string(profile.game), hash, hash };
-        auto packages = Packages::ForGame(Packages::Discover(directory), game, shared);
+        auto packages = Packages::ForGame(Packages::Discover(directory, true), game, shared);
         if (std::none_of(packages.begin(), packages.end(), [](const auto & package) { return package.enabled; })) {
             return {};
         }
