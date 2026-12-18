@@ -1,6 +1,6 @@
 {
   "BC1": {
-    "code": ["0x7B4C0", "0x77E20", "0x14BFB0"],
+    "code": ["0x7B4C0", "0x77E20", "0x14BFB0", "0x7D890"],
     "extents": {"0x7B4C0": 1429, "0x77E20": 481}
   },
   "Anniversary": {

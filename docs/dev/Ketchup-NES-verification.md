@@ -30,6 +30,14 @@ the old database's RVAs, and requires both its file hash and loader/reader signa
 | `NES_Mapper1_MMC1_Command` | `0x7D3C0` | `0x7D200` |
 | `NES_ResetPRGBanks` | `0x7C270` | `0x7C0B0` |
 | `NES_SetPRGBank16K` | `0x7C570` | `0x7C3B0` |
+| `NES_Mapper4_MMC3_Command` | `0x7D890` | — |
+
+The MMC3 command's reset events (3 and 5) set R6/R7 but leave the six CHR bank
+registers (state `+0x20`) zeroed, and its CHR update banks CHR RAM too. The
+adapter hooks it and starts R0 to R5 at 0, 2, 4, 5, 6, 7, as common emulators
+do, so MMC3 conversions that keep 8 KiB of CHR RAM and never program those
+registers (e.g. the Metal Gear MMC3 beta) see unbanked pattern memory. No
+collection NES game uses MMC3, so only mods reach it.
 
 The verified functions were named in IDA for subsequent investigation. No game
 executable bytes or archive files were modified.

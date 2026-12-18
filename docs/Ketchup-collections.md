@@ -409,7 +409,9 @@ unchanged. BPS/xdelta source copies can insert banks and move the CHR tail
 without a giant positional patch. Authors must provide a valid expanded or
 converted ROM, including placement of fixed-bank code/vectors; Ketchup does not
 relocate guest code automatically. Other mappers, CHR growth, trainers, ROM
-shrinkage and other collections are unsupported.
+shrinkage and other collections are unsupported. MMC3 starts its CHR bank
+registers at 0, 2, 4, 5, 6, 7, as other emulators do, so conversions that keep
+CHR RAM and never set those registers display correctly.
 
 Malformed packages or caches reject the whole title transaction before native
 publication, with an explicit error and original loading preserved. Disabled,

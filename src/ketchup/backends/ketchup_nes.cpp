@@ -21,6 +21,12 @@ namespace
     // Offline binding identifiers; see ketchup_native_bindings_bc1.h.
     constexpr uint32_t LoadINesKey = 0x7B4C0;
     constexpr uint32_t ReaderPeekKey = 0x77E20;
+    constexpr uint32_t Mmc3Key = 0x7D890;
+
+    // Native MMC3 handler events that reset the mapper, and where its eight bank registers start.
+    constexpr int Mmc3Reset = 3;
+    constexpr int Mmc3PowerOn = 5;
+    constexpr size_t Mmc3BankRegisters = 0x20;
 
     uintptr_t ReaderPeek = 0;
 
@@ -58,6 +64,18 @@ namespace
             },
             [&](size_t) { return Hooks().Invoke<int64_t>(LoadINes, machine, archive); });
     }
+
+    // No Bonus Content game uses MMC3, so only mods reach this. The native reset sets the PRG banks but leaves the
+    // CHR banks zeroed, which folds CHR-RAM onto one page for mods that never set them. Start them where other
+    // emulators do (0, 2, 4, 5, 6, 7), so 8 KB of CHR-RAM maps straight through.
+    int __fastcall Mmc3(unsigned char *mapper, int event, void *args)
+    {
+        if (event == Mmc3Reset || event == Mmc3PowerOn) {
+            constexpr std::array<unsigned char, 6> chrBanks { 0, 2, 4, 5, 6, 7 };
+            std::ranges::copy(chrBanks, mapper + Mmc3BankRegisters);
+        }
+        return Hooks().Invoke<int>(Mmc3, mapper, event, args);
+    }
 } // namespace
 
 void KetchupNES::CreateFolders()
@@ -71,6 +89,7 @@ void KetchupNES::Load()
         Backend::Install(Target, Hooks(), Ketchup::NativeBindings::Profiles::BC1::profile, [](const auto & bindings) {
             ReaderPeek = bindings.Address(ReaderPeekKey);
             Backend::Hook(Hooks(), bindings, LoadINesKey, LoadINes, "[Ketchup] [NES] BC1 NES cartridge");
+            Backend::Hook(Hooks(), bindings, Mmc3Key, Mmc3, "[Ketchup] [NES] BC1 MMC3 mapper");
         });
 
     if (installed) {
