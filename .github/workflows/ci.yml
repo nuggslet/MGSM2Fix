@@ -267,3 +267,4 @@ jobs:
         archive_existing_version: true
         primary_mod_manager_download: true
         update_mod_version: true
+        description: If updating from an older build, please make sure to delete the old MGSM2Fix.asi in any game directories.
