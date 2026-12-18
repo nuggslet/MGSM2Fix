@@ -154,13 +154,13 @@ the entire `alldata.bin` container and does not modify installed `windata` files
 Mirror the logical resource path under a named package:
 
 ```text
-mods\ASSETS\my-mod\json\system\config\system_prof.psb.json
-mods\ASSETS\my-mod\raw\system\roms\example.bin
+mods\ALL\my-mod\json\system\config\system_prof.psb.json
+mods\ALL\my-mod\raw\system\roms\example.bin
 ```
 
-Game mod packages can carry the same `json\`/`raw\` layout in an `"assets"`
-folder, used only while that game runs; see
-[Assets](Ketchup-packages.md#assets).
+`mods\ALL` is created when the game starts. Mod packages can carry the same
+`json\`/`raw\` layout in an `"assets"` folder; in a game's mod folder it is
+used only while that game runs. See [Assets](Ketchup-packages.md#assets).
 
 Package names use lowercase letters, digits, `.`, `_` or `-`. JSON files append
 `.json` to the original logical resource name. Raw files use the original name

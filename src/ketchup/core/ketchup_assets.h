@@ -118,7 +118,8 @@ namespace Ketchup::Assets
     class Catalog
     {
     public:
-        // mods\ASSETS: each subfolder is a package with json\ and raw\ folders.
+        // mods\ALL: each subfolder without a ketchup.json has json\ and raw\
+        // folders. Subfolders with one are packages, whose "assets" folder is read with FromPackage.
         static Catalog Discover(const std::filesystem::path & directory)
         {
             Catalog result;
@@ -131,6 +132,9 @@ namespace Ketchup::Assets
             RequireUnlinkedAncestors(directory);
             for (const auto & package : std::filesystem::directory_iterator(directory)) {
                 RequireUnlinked(package.path());
+                if (package.is_directory() && std::filesystem::exists(package.path() / L"ketchup.json")) {
+                    continue;
+                }
                 if (!package.is_directory() || !Packages::ValidId(Text(package.path().filename()))) {
                     throw std::invalid_argument(
                         "Asset mods require named package directories: " + Text(package.path()));
@@ -202,9 +206,7 @@ namespace Ketchup::Assets
             for (auto it = std::filesystem::recursive_directory_iterator(mods);
                 it != std::filesystem::recursive_directory_iterator(); ++it) {
                 if (it->is_directory()
-                    && (CompareStringOrdinal(it->path().filename().c_str(), -1, L"ASSETS", -1, TRUE) == CSTR_EQUAL
-                        || CompareStringOrdinal(it->path().filename().c_str(), -1, L"SCRIPTS", -1, TRUE)
-                            == CSTR_EQUAL)) {
+                    && CompareStringOrdinal(it->path().filename().c_str(), -1, L"ALL", -1, TRUE) == CSTR_EQUAL) {
                     it.disable_recursion_pending();
                 }
                 if (!it->is_regular_file()
@@ -325,7 +327,7 @@ namespace Ketchup::Assets
     };
 
     void Load();
-    // The replacement for an archive member, from mods\ASSETS, mods\SCRIPTS packages or the running game's mod
+    // The replacement for an archive member, from mods\ALL or the running game's mod
     // folders. Holding the result keeps it valid after the game ends.
     std::shared_ptr<const Replacement> Find(const std::string & name);
     // Switches on the assets of the packages in a game's mod folders, and off again.

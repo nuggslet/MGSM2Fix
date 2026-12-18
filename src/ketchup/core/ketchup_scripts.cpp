@@ -1130,7 +1130,7 @@ void KetchupScripts<Q>::SetReservedNames(std::vector<std::string> names)
 template <Squirk Q>
 void KetchupScripts<Q>::Boot(HSQUIRRELVM<Q> v)
 {
-    const std::filesystem::path roots[] { ModsRoot() / L"SCRIPTS" };
+    const std::filesystem::path roots[] { ModsRoot() / L"ALL" };
     if (!Enabled()) {
         static bool reported = false;
         if (!std::exchange(reported, true)) ReportDisabled(roots);

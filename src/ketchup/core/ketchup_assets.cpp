@@ -21,7 +21,7 @@ namespace Ketchup::Assets
 {
     namespace
     {
-        // mods\ASSETS and mods\SCRIPTS packages; set once before the resolver hook is installed.
+        // mods\ALL; set once before the resolver hook is installed.
         std::shared_ptr<const Catalog> SessionCatalog = std::make_shared<const Catalog>();
         // The running game's packages. The file worker reads it while the script thread swaps it.
         std::atomic<std::shared_ptr<const Catalog>> GameCatalog;
@@ -90,6 +90,22 @@ namespace Ketchup::Assets
             catalog.PrepareRaw(ModsRoot().parent_path() / L"ketchup-cache" / L"assets", [](DWORD error) {
                 spdlog::warn("[Ketchup] [Assets] Could not delete an incomplete mod cache file (Windows error {}).", error);
             });
+        }
+
+        // mods\ALL applies to every game, so patches for one game's image or ROM belong in that game's folder.
+        void ReportSharedPatches(const std::filesystem::path & all)
+        {
+            try {
+                const std::filesystem::path roots[] { all };
+                for (const auto & package : Packages::DiscoverManifests(roots)) {
+                    if (Packages::HasData(package)) {
+                        spdlog::error("[Ketchup] {} in mods\\ALL has patches, which are ignored there. "
+                            "Put mods that patch a game in that game's mod folder.", package.name);
+                    }
+                }
+            } catch (const std::exception &) {
+                // Broken packages are reported when their scripts or assets load.
+            }
         }
 
         // Each package's assets folder, combined; two packages replacing the same asset is an error.
@@ -208,34 +224,32 @@ namespace Ketchup::Assets
     void Load()
     {
         const auto mods = ModsRoot();
+        const auto all = mods / L"ALL";
         if (M2Fix::Game() != M2FixGame::MGS1in4) {
-            for (const auto * folder : { L"ASSETS", L"SCRIPTS" }) {
-                std::error_code error;
-                std::filesystem::create_directories(mods / folder, error);
-                if (error) {
-                    spdlog::warn("[Ketchup] Could not create the mod folder mods\\{}: {}.",
-                        std::filesystem::path(folder).string(), error.message());
-                }
+            std::error_code error;
+            std::filesystem::create_directories(all, error);
+            if (error) {
+                spdlog::warn("[Ketchup] Could not create the mod folder mods\\ALL: {}.", error.message());
             }
+            ReportSharedPatches(all);
         }
         if (!M2Config::bKetchupAssets) {
             return;
         }
         try {
-            auto prepared = Catalog::Discover(mods / L"ASSETS");
+            auto prepared = Catalog::Discover(all);
             if (M2Fix::Game() == M2FixGame::MGS1in4) {
                 if (!prepared.Files().empty()) {
                     throw std::invalid_argument("MGS1in4 is intentionally excluded from Ketchup modding");
                 }
                 return;
             }
-            // A broken script mod should not stop the game, so its assets are left out on their own.
+            // A broken package should not stop the game, so the assets of mods\ALL packages are left out on their own.
             try {
-                const std::filesystem::path roots[] { mods / L"SCRIPTS" };
-                auto scripted = FromPackages(Packages::DiscoverAssets(roots));
-                prepared.Add(std::move(scripted));
+                const std::filesystem::path roots[] { all };
+                prepared.Add(FromPackages(Packages::DiscoverAssets(roots)));
             } catch (const std::exception & error) {
-                spdlog::error("[Ketchup] [Assets] Assets from mods\\SCRIPTS not applied: {}.", error.what());
+                spdlog::error("[Ketchup] [Assets] Assets from mod packages in mods\\ALL not applied: {}.", error.what());
             }
             CheckSources(prepared);
             uintptr_t resolve = 0;
@@ -275,7 +289,7 @@ namespace Ketchup::Assets
         }
         catch (const std::exception & error) {
             spdlog::critical(
-                "[Ketchup] [Assets] Could not load asset mods: {}. Fix or remove the mods in mods\\ASSETS and restart.",
+                "[Ketchup] [Assets] Could not load asset mods: {}. Fix or remove the mods in mods\\ALL and restart.",
                 error.what());
             std::terminate();
         }

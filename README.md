@@ -150,14 +150,14 @@ Arcade mods that change program code run on a generic CPU core and may be slower
 
 ### Script mods
 Packages can also list Squirrel scripts (`.nut`) in `ketchup.json`, which run in every collection (except MGS 4's MGS 1 flashback) and can wrap or replace the collection's own script functions through an `M2Fix` table.
-Put collection-wide script mods in `mods\SCRIPTS\<mod name>\` (created when the game starts), or in a game's folder to run only while that game is played.
+Put script mods for every game in `mods\ALL\<mod name>\` (created when the game starts), or in a game's folder to run only while that game is played.
 Script mods are off by default: set `Scripts = true` under `[Ketchup]` to run them. A script can do anything the collection's own scripts can, so only install script mods you trust.
 Script mods are skipped in ranking modes.
 See [Scripts](docs/Ketchup-packages.md#scripts) for the details.
 
 ### Asset overlays
-With `AssetOverlays = true` under `[Ketchup]`, replacement game assets can be loaded from `mods\ASSETS\<mod name>\json\` or `mods\ASSETS\<mod name>\raw\`. The `mods\ASSETS` folder is created when the game starts.
-A mod in a game's folder can also bring its own assets, used only while that game is played (for example, files for its scripts to load); see [Assets](docs/Ketchup-packages.md#assets).
+With `AssetOverlays = true` under `[Ketchup]`, replacement game assets can be loaded from `mods\ALL\<mod name>\json\` or `mods\ALL\<mod name>\raw\`.
+A mod with a `ketchup.json` can also bring its own assets: in `mods\ALL` they apply to every game, and in a game's folder only while that game is played (for example, files for its scripts to load); see [Assets](docs/Ketchup-packages.md#assets).
 See [archive asset overlays](docs/Ketchup-collections.md#archive-asset-overlays) for the details.
 
 ## Integral English text

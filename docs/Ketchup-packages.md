@@ -250,6 +250,11 @@ title:
 - `OpWolfFC` holds the Japanese and American releases. Set `target.game` to
   `operation-wolf-nes-jp` or `operation-wolf-nes-us`.
 
+Mods for every game in the collection go in `mods\ALL`, which is also created
+when the game starts. It holds [scripts](#scripts) and [assets](#assets), but
+not patches, which always target one game: a package there with patches is
+logged and its patches are ignored.
+
 ## The smallest package
 
 ```json
@@ -414,8 +419,8 @@ found.
 Scripts run in the order listed, after the scripts of any packages named in
 `requires`. There are two places for them:
 
-- `mods\SCRIPTS\<mod>\ketchup.json`: loaded when the collection starts and kept
-  until it closes. The `mods\SCRIPTS` folder is created when the game starts.
+- `mods\ALL\<mod>\ketchup.json`: loaded when the collection starts and kept
+  until it closes.
 - A game's own mod folder (the same folders as other packages): loaded when
   that game starts and unloaded when you return to the menu. A package there
   may carry both patches and scripts.
@@ -489,7 +494,7 @@ M2Fix.replace("show_warning_screen", function() { });
 ### Example
 
 [examples/pause-greeting](examples/pause-greeting) is a small script mod for
-the MGS collections. Copy the folder to `mods\SCRIPTS\pause-greeting` and set
+the MGS collections. Copy the folder to `mods\ALL\pause-greeting` and set
 `Scripts = true`; the
 first time you pause a game, a dialog greets you and names the game. It wraps
 `MenuPauseMain.open`, reads its text from `message.json` and resets on the
@@ -509,7 +514,7 @@ stay unmodified.
 ## Assets
 
 With `AssetOverlays = true` under `[Ketchup]`, a package can bring its own
-archive files, the same kinds as `mods\ASSETS` (see
+archive files, the same kinds as a plain asset folder in `mods\ALL` (see
 [Archive asset overlays](Ketchup-collections.md#archive-asset-overlays)).
 Name a folder in the package:
 
@@ -529,7 +534,7 @@ my-mod\assets\json\system\config\system_prof.psb.json
 my-mod\assets\raw\my-mod\logo.png
 ```
 
-Inside it, `json\` and `raw\` work exactly as in a `mods\ASSETS` package: they
+Inside it, `json\` and `raw\` work exactly as in a plain asset folder: they
 may replace the game's own files or, for `raw\`, add new ones. A script can
 load a file it added by its path, for example `"my-mod/logo.png"`; give added
 files a folder named after your mod so they can't collide with another mod's.
@@ -538,14 +543,14 @@ files a folder named after your mod so they can't collide with another mod's.
   including ranking modes, and switched off when you return to the menu. They
   are read when the game starts, so edits take effect the next time you start
   it. Files the collection has already loaded by then, such as the title menu,
-  can only be replaced from `mods\ASSETS`. A replaced file the collection keeps
+  can only be replaced from `mods\ALL`. A replaced file the collection keeps
   loaded may stay replaced after you leave the game.
-- In `mods\SCRIPTS`, the assets are used for the whole session, like
-  `mods\ASSETS`.
+- In `mods\ALL`, the assets are used for the whole session, like the plain
+  asset folders there.
 
 Two mods replacing the same file is an error. In a game's mod folder, the
 error is logged and the game starts without that folder's assets; in
-`mods\SCRIPTS`, the `mods\SCRIPTS` assets are left out. A package with only
+`mods\ALL`, the assets of the packages in `mods\ALL` are left out. A package with only
 assets doesn't change the game image, so it does not invalidate the patch
 cache.
 

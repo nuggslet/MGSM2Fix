@@ -6,7 +6,7 @@
 
 // Runs the Squirrel scripts of Ketchup mods inside the game's own VM, and gives them the M2Fix
 // table: logging, events, function wrapping/replacement, emulated RAM and their own data files.
-// Collection-wide mods live in mods\SCRIPTS and load at boot; a game's mods load each time it
+// Collection-wide mods live in mods\ALL and load at boot; a game's mods load each time it
 // starts and unload when it returns to the menu. See docs\Ketchup-packages.md.
 template <Squirk Q>
 class KetchupScripts

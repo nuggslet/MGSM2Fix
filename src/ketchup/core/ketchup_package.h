@@ -123,6 +123,8 @@ namespace Ketchup::Packages
     // patch files directly in `root`; either way they apply in file-name order.
     // Packages that only carry scripts or assets are left out; DiscoverScripts and DiscoverAssets find those.
     std::vector<Package> Discover(const std::filesystem::path & root, bool loosePatches = false);
+    // The enabled packages in any of `roots` that exist, in dependency order.
+    std::vector<Package> DiscoverManifests(std::span<const std::filesystem::path> roots);
     // The enabled packages with scripts in any of `roots` that exist, in dependency order.
     std::vector<Package> DiscoverScripts(std::span<const std::filesystem::path> roots);
     // The enabled packages with assets in any of `roots` that exist, in dependency order.

@@ -642,7 +642,7 @@ namespace Ketchup::Packages
         return selected;
     }
 
-    static std::vector<Package> DiscoverIn(std::span<const std::filesystem::path> roots)
+    std::vector<Package> DiscoverManifests(std::span<const std::filesystem::path> roots)
     {
         std::vector<Package> packages;
         for (const auto & root : roots) {
@@ -668,14 +668,14 @@ namespace Ketchup::Packages
 
     std::vector<Package> DiscoverScripts(std::span<const std::filesystem::path> roots)
     {
-        auto selected = DiscoverIn(roots);
+        auto selected = DiscoverManifests(roots);
         std::erase_if(selected, [](const Package & package) { return package.scripts.empty(); });
         return selected;
     }
 
     std::vector<Package> DiscoverAssets(std::span<const std::filesystem::path> roots)
     {
-        auto selected = DiscoverIn(roots);
+        auto selected = DiscoverManifests(roots);
         std::erase_if(selected, [](const Package & package) { return package.assets.empty(); });
         return selected;
     }

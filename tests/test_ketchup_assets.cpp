@@ -83,7 +83,7 @@ int main()
             return path;
         };
         directory(temporary);
-        const auto mods = directory(temporary / L"ASSETS");
+        const auto mods = directory(temporary / L"ALL");
         const auto package = directory(mods / L"example");
         const auto jsonRoot = directory(package / L"json");
         const auto rawRoot = directory(package / L"raw");
@@ -91,6 +91,10 @@ int main()
         const std::string binary("\0\xFF\x01\x02", 4);
         const auto raw = write(rawRoot / L"opaque.bin", binary);
         write(rawRoot / L"empty.bin", "");
+        // A ketchup.json package is read through its "assets" field, not as a plain asset folder.
+        const auto scripted = directory(mods / L"Scripted Mod");
+        write(scripted / L"ketchup.json", "{}");
+        write(directory(scripted / L"json") / L"skipped.psb.json", "{}");
         auto catalog = Assets::Catalog::Discover(mods);
         Require(catalog.Files().size() == 3 && catalog.HasRaw()
             && catalog.Find("EXAMPLE.psb")->root["items"].size() == 2
