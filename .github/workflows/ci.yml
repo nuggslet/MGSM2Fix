@@ -253,3 +253,17 @@ jobs:
         artifactErrorsFailBuild: true
         allowUpdates: true
         updateOnlyUnreleased: true
+
+    - name: Upload to NexusMods
+      uses: Nexus-Mods/upload-action@v1.0.0-beta.11
+      with:
+        api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+        file_id: 120172
+        mod_id: 25615184953349
+        display_name: "MGSM2Fix"
+        filename: MGSM2Fix_${{ needs.make.outputs.version }}.zip
+        version: "${{ needs.make.outputs.version }}"
+        category: main
+        archive_existing_version: true
+        primary_mod_manager_download: true
+        update_mod_version: true
