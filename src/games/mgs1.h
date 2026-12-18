@@ -6,6 +6,7 @@
 #include "m2config.h"
 #include "mgs1_disc_change.h"
 #include "mgs1_pal60.h"
+#include "mgs1_text.h"
 #include "ketchup_native.h"
 
 #include "psx.h"
@@ -62,6 +63,7 @@ public:
         MGS1PAL60::Load();
 
         SQHook<Squirk::Standard>::SetReturnHook("set_playside_mgs", SQReturn_set_playside_mgs);
+        SQHook<Squirk::Standard>::SetNativeCallHook("entryMGSFontData", SQNative_entryMGSFontData);
 
         if (M2Config::bPatchesRemoveUnderpants) {
             for (auto & MGS1_FileBlacklist_Underpant : MGS1_FileBlacklist_Underpants) {
@@ -187,6 +189,26 @@ public:
     {
         return MGS1_ModuleTables;
     }
+
+#ifdef _WIN64
+    virtual std::any EPIAdditionalModuleHook() override
+    {
+        return MGS1_AdditionalModuleTables;
+    }
+#endif
+
+    virtual void SQOnBeginGameplay(std::span<const std::filesystem::path> folders) override
+    {
+        MGS1TextMods::BeginGame(folders, SQGlobals<Squirk::Standard>::GetTitle(),
+            SQSystemData<Squirk::Standard>::SettingETC::GetVersion());
+    }
+
+    virtual void SQOnEndGameplay() override
+    {
+        MGS1TextMods::EndGame();
+    }
+
+    static SQInteger SQNative_entryMGSFontData(HSQUIRRELVM<Squirk::Standard> v);
 
 
     virtual std::vector<Ketchup_TitleInfo> *SQKetchupHook() override
@@ -630,6 +652,24 @@ private:
             std::placeholders::_1,
             std::placeholders::_2
         )
+    };
+
+    // Text mods' HD half-width draw and measure returns; see MGS1TextMods::HDAdvance.
+    const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_TextTable_VR_JP = {
+        {0x800457C0, MGS1TextMods::HDAdvance},
+        {0x80045830, MGS1TextMods::HDAdvance},
+    };
+
+    const std::vector<std::pair<unsigned int, PSXFUNCTION>> MGS1_TextTable_Integral = {
+        {0x800456F8, MGS1TextMods::HDAdvance},
+        {0x80045768, MGS1TextMods::HDAdvance},
+    };
+
+    const PSX_ModuleTables MGS1_AdditionalModuleTables { {
+        { "mgs_r3000_vr_jp",          &MGS1_TextTable_VR_JP },
+        { "mgs_r3000_int",            &MGS1_TextTable_Integral },
+        },
+        [](const char *x, const char *y) { return strcmp(x, y) < 0; }
     };
 
     std::vector<Ketchup_TitleInfo> MGS1_Ketchup = {

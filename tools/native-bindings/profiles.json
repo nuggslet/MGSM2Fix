@@ -92,6 +92,10 @@
     "data": ["0x1BCA880"],
     "dataOwners": {"0x1BCA880": "0x13A080"}
   },
+  "MGS1Text": {
+    "code": ["0x107D60", "0x26D5F0"],
+    "sites": {"0x107EBE": {"owner": "0x107D60", "offset": 350}}
+  },
   "DominusArcadeRegistry": {"code": ["0x1BF0", "0x1D70"]},
   "DominusArcadeModule": {
     "code": [

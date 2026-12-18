@@ -108,11 +108,27 @@ M2_EmuPSX_Module *PSX::LoadUserModule(M2_EmuPSX_Module *mod)
 
     // The native importer reads only this record's own table; adjacent
     // same-checksum records are never registered, so they are not cloned.
-    auto *table = new M2_EmuPSX_TableEntry[user->count];
-    memcpy(table, user->table, sizeof(M2_EmuPSX_TableEntry) * user->count);
+    std::vector<M2_EmuPSX_TableEntry> entries(user->table, user->table + user->count);
+    if (const auto extra = M2Fix::GameInstance().EPIAdditionalModuleHook(); extra.has_value()) {
+        const auto tables = std::any_cast<PSX_ModuleTables>(extra);
+        if (const auto found = tables.find(mod->name); found != tables.end()) {
+            for (const auto & [address, handler] : *found->second) {
+                const bool taken = std::any_of(entries.begin(), entries.end(),
+                    [address](const auto & entry) { return entry.address == address; });
+                if (taken) {
+                    spdlog::error("[PSX] {} already has a callback at 0x{:08x}; keeping it.", mod->name, address);
+                    continue;
+                }
+                entries.push_back({ address, handler });
+            }
+        }
+    }
+    auto *table = new M2_EmuPSX_TableEntry[entries.size()];
+    std::copy(entries.begin(), entries.end(), table);
     auto *_user = new M2_EmuPSX_UserModule;
     memcpy(_user, user, sizeof(M2_EmuPSX_UserModule));
     _user->table = table;
+    _user->count = static_cast<int>(entries.size());
 
     M2_EmuPSX_Module *_mod = new M2_EmuPSX_Module;
     memcpy(_mod, mod, sizeof(M2_EmuPSX_Module));

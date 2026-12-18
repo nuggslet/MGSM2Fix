@@ -1,6 +1,7 @@
 #include "mgs1.h"
 #include "psx.h"
 #include "sqhook.h"
+#include "sqbinary.h"
 #include "sqinput.h"
 #include "sqinputhub.h"
 #include "mgs1_patch_options.h"
@@ -408,6 +409,7 @@ int MGS1::MGS1_font(M2_EmuR3000 *cpu, int cycle, unsigned int address)
         spdlog::info("[MGS 1] {} high resolution font system.", M2Config::bPatchesDisableFont ? "Blocking" : "Allowing");
         oneshot = true;
     }
+    MGS1TextMods::PrepareGuestGlyph(cpu, address);
     if (!M2Config::bPatchesDisableFont) {
         PSXFUNCTION font = PSX::UserHandler(cpu, address);
         return font(cpu, cycle, address);
@@ -419,6 +421,22 @@ int MGS1::MGS1_font(M2_EmuR3000 *cpu, int cycle, unsigned int address)
 SQInteger MGS1::SQReturn_set_playside_mgs(HSQUIRRELVM<Squirk::Standard> v)
 {
     spdlog::info("[MGS 1] Set play side to {}.", SQSystemData<Squirk::Standard>::SettingPad::GetPlaySide_MGS1());
+    return 0;
+}
+
+SQInteger MGS1::SQNative_entryMGSFontData(HSQUIRRELVM<Squirk::Standard> v)
+{
+    // entryMGSFontData(type, binary): note the size, then let the game register it.
+    try {
+        const auto type = SQHelper<Squirk::Standard>::GetObject(2, v).Cast<unsigned>();
+        auto binary = SQHelper<Squirk::Standard>::GetObject(3, v);
+        if (binary.GetType() == OT_INSTANCE) {
+            const auto size = SQBinary<Squirk::Standard>(binary.GetObject()).Size();
+            MGS1TextMods::RegisterFont(type, size > 0 ? static_cast<size_t>(size) : 0);
+        }
+    } catch (const std::exception &error) {
+        spdlog::error("[Ketchup] [Text] Could not read a font registration: {}.", error.what());
+    }
     return 0;
 }
 

@@ -562,6 +562,65 @@ item (the MGS pause menu draws its items as images, so it doesn't change on
 screen), and it adds a raw file, `pause-assets/message.psb`. The first time you pause, its script shows a dialog with text
 from both.
 
+## MGS 1 text
+
+A translation of MGS 1 Integral or its VR-DISK can bring the extra font
+support it needs in an `mgs1_text` section. Put the package in the version's
+mod folder (`mods\INTEGRAL\INTEGRAL` or `mods\INTEGRAL\VR-DISK`), not a disc
+folder, so it applies to every disc. It needs `[Ketchup] Enabled = true` and
+the 64-bit game. Only one text mod can be enabled at a time.
+
+```json
+{
+  "version": 1,
+  "name": "My Translation (HD text)",
+  "assets": "assets",
+  "mgs1_text": {
+    "resident_glyphs": { "first": 5461, "count": 800 },
+    "hd_advances": [ { "glyph": 69, "from": 8, "to": 7 } ],
+    "glyph_banks": [
+      { "first_code": "0x9ff0", "count": 6, "hd": "text/select.hd.bin", "low": "text/select.low.bin" }
+    ],
+    "dynamic_codes": [
+      {
+        "code": "0x8186",
+        "slot_bytes": 16,
+        "labels": {
+          "PS": ["0x9ff0", "0x9ff1"], "PS_SWAP": ["0x9ff0", "0x9ff1"], "NX": ["0x9ff5"],
+          "XBOX": ["0x9ff4"], "STEAM": ["0x8053", "0x8054"], "PS5": ["0x9ff0", "0x9ff1"]
+        }
+      }
+    ]
+  }
+}
+```
+
+Every part is optional. Numbers may be written as numbers or `"0x"` hex
+strings.
+
+- `resident_glyphs`: the game keeps a small table of commonly used glyphs in
+  memory. With a larger font, the mod's resident glyphs `0..count-1` are drawn
+  from font glyphs `first..first+count-1` instead. The mod must also replace
+  `system/patch/fontall.bin` and `system/patch/kanji_4x.bin` with fonts that
+  have those glyphs, usually through its `assets` folder (which needs
+  `AssetOverlays = true`). If they don't fit, the error is logged and the game
+  uses its own table.
+- `hd_advances`: changes the HD text spacing of a single-byte glyph (`0..111`)
+  from one width (`from`, `1..15`) to another (`to`).
+- `glyph_banks`: extra glyphs for two-byte codes in `0x8100..0x9fff`, up to
+  4096 in total. `hd` holds 576 bytes (48x48, 2bpp) per glyph and `low` 36
+  bytes (12x12, 2bpp), both relative to the package folder.
+- `dynamic_codes`: the button codes `0x8180..0x8192` normally show a button
+  name that depends on the controller style. Each entry replaces one with a
+  label for each style (`PS`, `PS_SWAP`, `NX`, `XBOX`, `STEAM`, `PS5`), as
+  1 to `slot_bytes / 2` glyph codes. `slot_bytes` is the room the mod's text
+  leaves for the label, including the code; the rest is padded. A label is
+  only written over that padding or another style's label, never over other
+  text.
+
+The section applies while the game runs, including ranking modes, and is
+switched off when you return to the menu.
+
 ## Errors
 
 Errors name the file and the field, for example:

@@ -772,6 +772,13 @@ namespace Ketchup::Legacy
         const auto stageSize = tags.empty() ? PayloadSize : tags.back().offset + Padded(tags.back().size);
         stage.resize(stageSize);
         Put(stage, 2, static_cast<uint32_t>(stageSize / PayloadSize), 2);
+        // Bytes past a block's size are never read; patches that shrink a block may leave old bytes there.
+        for (const auto & tag : tags) {
+            if (tag.mode != 'c' || tag.extension == 0xFF) {
+                std::fill(stage.begin() + tag.offset + tag.size, stage.begin() + tag.offset + Padded(tag.size),
+                    static_cast<unsigned char>(0));
+            }
+        }
         const auto original = stage;
         const auto store = [&](size_t index, size_t oldSize, const Bytes & bytes) {
             const auto & tag = tags.at(index);
@@ -795,6 +802,10 @@ namespace Ketchup::Legacy
                 const auto dar = std::span(original).subspan(tag.offset, tag.size);
                 Bytes output;
                 for (size_t at = 0; at < dar.size();) {
+                    if (DarTail(dar, at)) {
+                        output.resize(output.size() + dar.size() - at);
+                        break;
+                    }
                     if (dar.size() - at < 8) {
                         throw std::invalid_argument("Truncated legacy DAR record");
                     }
@@ -838,7 +849,23 @@ namespace Ketchup::Legacy
             }
         }
         ParseStage(stage);
-        return stage;
+        // Rebuild DARs that end in a zero tail the way a resource edit would, so equivalent stages compare equal.
+        const StageResources resources(stage);
+        std::vector<Bytes> members;
+        std::vector<ResourceReplacement> canonical;
+        members.reserve(tags.size());
+        for (size_t i = 0; i < tags.size(); ++i) {
+            if ((tags[i].mode == 'n' || tags[i].mode == 'r') && tags[i].extension == 'd') {
+                const auto dar = std::span(stage).subspan(tags[i].offset, Read(stage, 4 + i * 8 + 4));
+                const auto entries = ParseDar(dar);
+                if (!entries.empty() && entries.back().header + 8 + entries.back().size < dar.size()) {
+                    const DarSelector selector { i, entries.front().key };
+                    members.push_back(resources.Export(selector));
+                    canonical.push_back({ selector, Sha256Of(members.back()), members.back() });
+                }
+            }
+        }
+        return canonical.empty() ? stage : resources.ReplaceMany(canonical);
     }
 
     Layout ReadLayout(uint32_t geometry, const RawSectorReader & read, bool allowDummy)

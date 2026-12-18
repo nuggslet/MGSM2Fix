@@ -405,7 +405,9 @@ template <Squirk Q>
 SQInteger SQHook<Q>::SQCall_begin_gameplay(HSQUIRRELVM<Q> v)
 {
     SQEmuState::BeginGameplay();
-    Ketchup::Assets::BeginGame(KetchupScripts<Q>::GameFolders(v));
+    const auto folders = KetchupScripts<Q>::GameFolders(v);
+    Ketchup::Assets::BeginGame(folders);
+    M2Fix::GameInstance().SQOnBeginGameplay(folders);
     KetchupScripts<Q>::BeginGameplay(v, EnsureFixData(v)->func == "play_rankingattack");
     return 0;
 }
@@ -414,6 +416,7 @@ template <Squirk Q>
 SQInteger SQHook<Q>::SQReturn_end_gameplay(HSQUIRRELVM<Q> v)
 {
     KetchupScripts<Q>::EndGameplay(v);
+    M2Fix::GameInstance().SQOnEndGameplay();
     Ketchup::Assets::EndGame();
     SQEmuState::EndGameplay();
     return 0;

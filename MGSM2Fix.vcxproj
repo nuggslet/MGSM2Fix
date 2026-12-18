@@ -29,6 +29,7 @@
     <ClCompile Include="src\games\mgs1\mgs1_frame_pose.cpp" />
     <ClCompile Include="src\games\mgs1\mgs1_render_capture.cpp" />
     <ClCompile Include="src\games\mgs1\mgs1_session.cpp" />
+    <ClCompile Include="src\games\mgs1\mgs1_text.cpp" />
     <ClCompile Include="src\ketchup\psx\ketchup_native.cpp" />
     <ClCompile Include="src\ketchup\psx\ketchup_legacy.cpp" />
     <ClCompile Include="src\ketchup\core\ketchup_native_bindings.cpp" />
@@ -194,6 +195,7 @@
     <ClInclude Include="src\games\mgs1\mgs1_frame_visibility.h" />
     <ClInclude Include="src\games\mgs1\mgs1_disc_change.h" />
     <ClInclude Include="src\games\mgs1\mgs1_pal60.h" />
+    <ClInclude Include="src\games\mgs1\mgs1_text.h" />
     <ClInclude Include="src\games\mgs1\mgs1_first_person.h" />
     <ClInclude Include="src\games\mgs1\mgs1_official_settings.h" />
     <ClInclude Include="src\games\mgs1\mgs1_official_textures.h" />
@@ -695,6 +697,7 @@ call "$(ProjectDir)build_webm.cmd" $(Configuration) $(PlatformToolset) "$(Projec
     <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_gradius_assets.h" />
     <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_mgs1_disc.h" />
     <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_mgs1_division.h" />
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_mgs1_text.h" />
     <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_namco1.h" />
     <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_namco2.h" />
     <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_night_arcade.h" />
@@ -718,6 +721,7 @@ call "$(ProjectDir)build_webm.cmd" $(Configuration) $(PlatformToolset) "$(Projec
     <ClInclude Include="src\ketchup\psx\ketchup_image.h" />
     <ClInclude Include="src\ketchup\psx\ketchup_inventory.h" />
     <ClInclude Include="src\ketchup\psx\ketchup_layout.h" />
+    <ClInclude Include="src\ketchup\psx\ketchup_mgs1_text.h" />
     <ClInclude Include="src\ketchup\psx\ketchup_legacy.h" />
     <ClInclude Include="src\ketchup\psx\ketchup_official_conflicts.h" />
     <ClInclude Include="src\ketchup\psx\ketchup_official_ram.h" />

@@ -67,6 +67,11 @@ arguments; the production profiles remain unchanged:
 | `RayzAssets` | `0x6936F0=0x693700` |
 | `RayzArcade` | `0x724C30=0x724C40 0x724A60=0x724A70` |
 
+The `MGS1Text` profile owns the HD glyph reader and button-label decoder used
+by `mgs1_text` packages, generated from the installed `METAL GEAR SOLID.exe`.
+At runtime it additionally checks the resident glyph-table lookup bytes before
+patching them, and declines text mods if they have changed.
+
 The portability refresh passed all **24 baseline profiles** plus **11
 alternate/second-install fixture checks**, each checking recovered owners,
 an unrelated timestamp change and movement of a certified function. Both

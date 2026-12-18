@@ -24,6 +24,8 @@ namespace Ketchup::Packages
     using ManifestJson::JsonText;
     using Json = nlohmann::json;
     inline constexpr size_t AssetLimit = 256 * 1024 * 1024;
+    // Explicit file write ranges are cheap reads checked again by the write budget, so they have their own limit.
+    inline constexpr size_t WriteRangeLimit = 65536;
     // Bump when preparation or validation changes could invalidate an existing plan.
     inline constexpr std::string_view CompilerVersion = "Ketchup packages psx-disc v6 fixed binary resources";
 
@@ -107,6 +109,8 @@ namespace Ketchup::Packages
         std::vector<ScriptFile> scripts;
         // Folder of archive asset replacements (json\ and raw\), switched on while its game runs; empty when none.
         std::filesystem::path assets;
+        // MGS1 Integral/VR-DISK text extensions, read by MGS1Text::Parse while the game runs.
+        std::optional<Json> mgs1Text;
     };
 
     // Whether a package changes game data, as opposed to only carrying scripts or assets.

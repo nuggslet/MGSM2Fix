@@ -164,3 +164,11 @@ edits are also filtered before registration. Changing a glyph's row width
 without repacking its bitmap otherwise skews letters such as `e` and `p`.
 Each filtered edit is logged once with its glyph, source image, raw offset
 and original/replacement widths; other official CD/RAM patches remain enabled.
+
+For Integral and its VR-DISK, a translation can keep the HD font instead: a
+package's `mgs1_text` section can remap the resident glyph table onto a larger
+replacement font, adjust HD widths, add glyphs and relabel button prompts per
+controller style. See [MGS 1 text](Ketchup-packages.md#mgs-1-text). The
+Simplified Chinese translation is packaged this way: a `chs` disc mod for each
+disc, a `chs-hd` text mod per version, and an optional `chs-menus` asset mod in
+`mods\ALL` for the collection's menus.

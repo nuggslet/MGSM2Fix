@@ -45,6 +45,9 @@ public:
 	virtual void SQOnUpdateGadgets() {}
 	virtual void SQOnInitSystemFirst() {}
 	virtual void SQOnInitSystemLast() {}
+	// A game starts or ends; `folders` are its mod folders, as for game scripts and assets.
+	virtual void SQOnBeginGameplay(std::span<const std::filesystem::path> folders) {}
+	virtual void SQOnEndGameplay() {}
 	// A Squirrel-side setRamValue is about to run. Return true to have the
 	// caller's Squirrel call stack logged (the game decides which writes matter).
 	// The game may redirect `offset` or change `value` before the native write.
@@ -59,6 +62,8 @@ public:
 	virtual bool SQFilterTexturePatch(unsigned id) { return false; }
 
 	virtual std::any EPIModuleHook() { return {}; }
+	// Guest callbacks added to the game's user modules (a PSX_ModuleTables), for addresses with no native handler.
+	virtual std::any EPIAdditionalModuleHook() { return {}; }
 
 	virtual void EPIOnLoadImage(void *image, unsigned int size) {}
 	virtual bool EPIOnMachineCommand(std::any machine, int cmd, unsigned int **args) { return true; }

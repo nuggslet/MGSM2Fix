@@ -67,10 +67,18 @@ namespace Ketchup::Resources
         return { key, at, size };
     }
 
+    // Some translations shrink DAR members in place and zero the rest of the
+    // block; no entry can be all zero, so such a tail ends the archive.
+    inline bool DarTail(std::span<const unsigned char> dar, size_t at)
+    {
+        return at && at < dar.size()
+            && std::all_of(dar.begin() + at, dar.end(), [](unsigned char byte) { return byte == 0; });
+    }
+
     inline std::vector<DarEntry> ParseDar(std::span<const unsigned char> dar)
     {
         std::vector<DarEntry> result;
-        for (size_t at = 0; at < dar.size();) {
+        for (size_t at = 0; at < dar.size() && !DarTail(dar, at);) {
             const auto entry = ReadDarEntry(dar.subspan(at), at, dar.size() - at);
             result.push_back(entry);
             at += 8 + entry.size;

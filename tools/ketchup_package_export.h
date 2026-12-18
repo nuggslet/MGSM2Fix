@@ -250,7 +250,7 @@ namespace KetchupExport
                 throw std::invalid_argument("File edit does not reproduce its pinned hashes: " + edit.path);
             Json entry {{"path", edit.path}, {"expect_sha256", edit.expectedSha256},
                 {"target_sha256", edit.targetSha256}, {"patch", writer.Asset(EncodeBps(before, after, ranges), "bps")}};
-            if (ranges.size() <= 1024)
+            if (ranges.size() <= Packages::WriteRangeLimit)
             {
                 entry["write_ranges"] = Json::array();
                 for (const auto &[offset, size] : ranges)

@@ -134,7 +134,7 @@ option(KETCHUP_BUILD_CHECKS "Build patch-format tests and the authoring CLI" OFF
 if(KETCHUP_BUILD_CHECKS)
     enable_testing()
     add_test(NAME test_ketchup_asset_vm COMMAND $<TARGET_FILE:test_ketchup_asset_vm>)
-    foreach(name test_ketchup_delta test_ketchup_copy_image test_ketchup_package test_ketchup_legacy test_ketchup_rom test_ketchup_nes test_ketchup_anniversary test_ketchup_contra test_ketchup_namco1 test_ketchup_namco2 test_ketchup_gradius test_ketchup_gdarius test_ketchup_advance test_ketchup_night_strikers test_ketchup_ds test_ketchup_archive test_ketchup_assets test_ketchup_rayz test_ketchup_native_bindings)
+    foreach(name test_ketchup_delta test_ketchup_copy_image test_ketchup_package test_ketchup_legacy test_ketchup_rom test_ketchup_nes test_ketchup_anniversary test_ketchup_contra test_ketchup_namco1 test_ketchup_namco2 test_ketchup_gradius test_ketchup_gdarius test_ketchup_advance test_ketchup_night_strikers test_ketchup_ds test_ketchup_archive test_ketchup_assets test_ketchup_rayz test_ketchup_native_bindings test_ketchup_mgs1_text)
         add_executable(${name} "../../tests/${name}.cpp")
         target_compile_features(${name} PRIVATE cxx_std_20)
         target_compile_options(${name} PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/W4;/WX>)

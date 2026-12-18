@@ -179,7 +179,8 @@ namespace Ketchup::Packages
             const auto json = ManifestJson::ParseManifestJson(bytes);
             JsonFields(json, { "version" },
                 { "id", "name", "author", "description", "mod_version", "enabled", "target", "requires", "patches",
-                    "resources", "files", "ds_text", "native_trap_banks", "scripts", "script_api", "assets" });
+                    "resources", "files", "ds_text", "native_trap_banks", "scripts", "script_api", "assets",
+                    "mgs1_text" });
             if (!json.at("version").is_number_integer() || json.at("version") != 1) {
                 throw std::invalid_argument("\"version\" must be the number 1");
             }
@@ -275,8 +276,9 @@ namespace Ketchup::Packages
                     }
                     if (file.contains("write_ranges")) {
                         const auto & ranges = file.at("write_ranges");
-                        if (!ranges.is_array() || ranges.empty() || ranges.size() > 1024) {
-                            throw std::invalid_argument(where + ".write_ranges requires 1..1024 ordered ranges");
+                        if (!ranges.is_array() || ranges.empty() || ranges.size() > WriteRangeLimit) {
+                            throw std::invalid_argument(
+                                where + ".write_ranges requires 1.." + std::to_string(WriteRangeLimit) + " ordered ranges");
                         }
                         uint64_t end = 0;
                         for (size_t r = 0; r < ranges.size(); ++r) {
@@ -450,10 +452,16 @@ namespace Ketchup::Packages
             if (json.contains("assets")) {
                 result.assets = AssetPath(path, JsonText(json.at("assets"), "\"assets\""));
             }
+            if (json.contains("mgs1_text")) {
+                if (!json.at("mgs1_text").is_object()) {
+                    throw std::invalid_argument("\"mgs1_text\" must be an object");
+                }
+                result.mgs1Text = json.at("mgs1_text");
+            }
             if (result.patches.empty() && result.resources.empty() && result.bundleResources.empty()
-                && result.files.empty() && result.scripts.empty() && result.assets.empty()) {
+                && result.files.empty() && result.scripts.empty() && result.assets.empty() && !result.mgs1Text) {
                 throw std::invalid_argument("Package has nothing to apply; add \"patches\", \"resources\", \"files\", "
-                                            "\"scripts\" or \"assets\"");
+                                            "\"scripts\", \"assets\" or \"mgs1_text\"");
             }
             if (!result.backend.empty()) {
                 CheckBackend(result);
@@ -739,7 +747,7 @@ namespace Ketchup::Packages
         text(target.game);
         text(NormalizeSha256(target.sourceSha256));
         text(NormalizeSha256(target.baselineSha256));
-        size_t total = 0, edits = 0, patches = 0;
+        size_t total = 0, edits = 0, patches = 0, ranges = 0;
         std::map<std::pair<std::string, Resources::DarSelector>, std::string> targets;
         std::set<std::string> bundleTargets;
         std::set<std::string> fileTargets;
@@ -811,12 +819,12 @@ namespace Ketchup::Packages
             }
             patches += package.patches.size() + package.files.size();
             for (const auto & edit : package.files) {
-                patches += edit.writeRanges.size();
+                ranges += edit.writeRanges.size();
             }
             for (const auto & edit : package.bundleResources) {
                 patches += edit.patches.size();
             }
-            if (edits > 1024 || patches > 1024) {
+            if (edits > 1024 || patches > 1024 || ranges > WriteRangeLimit) {
                 throw std::out_of_range("Combined package action limit exceeded");
             }
             text(package.id);

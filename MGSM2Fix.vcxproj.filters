@@ -240,6 +240,9 @@
     <ClCompile Include="src\games\mgs1\mgs1_session.cpp">
       <Filter>Games\MGS1</Filter>
     </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_text.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
     <ClCompile Include="src\ketchup\psx\ketchup_native.cpp">
       <Filter>Ketchup\PSX</Filter>
     </ClCompile>
@@ -954,6 +957,9 @@
     <ClInclude Include="src\games\mgs1\mgs1_pal60.h">
       <Filter>Games\MGS1</Filter>
     </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_text.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
     <ClInclude Include="src\games\mgs1\mgs1_first_person.h">
       <Filter>Games\MGS1</Filter>
     </ClInclude>
@@ -1179,6 +1185,9 @@
     <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_mgs1_division.h">
       <Filter>Ketchup\Generated</Filter>
     </ClInclude>
+    <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_mgs1_text.h">
+      <Filter>Ketchup\Generated</Filter>
+    </ClInclude>
     <ClInclude Include="src\ketchup\generated\ketchup_native_bindings_namco1.h">
       <Filter>Ketchup\Generated</Filter>
     </ClInclude>
@@ -1243,6 +1252,9 @@
       <Filter>Ketchup\PSX</Filter>
     </ClInclude>
     <ClInclude Include="src\ketchup\psx\ketchup_inventory.h">
+      <Filter>Ketchup\PSX</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ketchup\psx\ketchup_mgs1_text.h">
       <Filter>Ketchup\PSX</Filter>
     </ClInclude>
     <ClInclude Include="src\ketchup\psx\ketchup_layout.h">
