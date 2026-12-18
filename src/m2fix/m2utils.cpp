@@ -149,6 +149,17 @@ void M2Utils::LogSystemInfo()
         }
 
         std::string drv = driverVersion;
+        constexpr std::string_view sDriverPrefix = "32.0.16.";
+        const bool bMatchingDriverFormat = drv.size() == sDriverPrefix.size() + 4 && drv.starts_with(sDriverPrefix) && drv.find_first_not_of("0123456789", sDriverPrefix.size()) == std::string::npos;
+        static bool s_bWarnedNvidiaLogWrites = false;
+        if (!s_bWarnedNvidiaLogWrites && gpu.find("NVIDIA") != std::string::npos && bMatchingDriverFormat && drv > "32.0.16.2101" && drv < "32.0.16.2140")
+        {
+            spdlog::warn("[System] NVIDIA driver {} is known to have a critical bug that causes excessive writes to nvlog.nvlgstg.", drv);
+            spdlog::warn("[System] This is known to reduce game performance and accelerate SSD wear.");
+            spdlog::warn("[System] Please update your NVIDIA graphics driver to 621.40 or newer.");
+            s_bWarnedNvidiaLogWrites = true;
+        }
+
         if (!drv.empty()) gpu += " (driver " + drv + ")";
         gpu.erase(gpu.find_last_not_of(" \t\n\r\f\v") + 1);
         if (!gpu.empty()) spdlog::info("[System] GPU: {}", gpu);
@@ -236,6 +247,9 @@ void M2Utils::LogSystemInfo()
             break;
         }
     }
+
+    const auto nUptimeSeconds = GetTickCount64() / 1000;
+    spdlog::info("[System] Uptime: {}d {:02}h {:02}m {:02}s", nUptimeSeconds / 86400, nUptimeSeconds / 3600 % 24, nUptimeSeconds / 60 % 60, nUptimeSeconds % 60);
 
     if (!os.empty()) spdlog::info("[System] OS: {}", os);
 
