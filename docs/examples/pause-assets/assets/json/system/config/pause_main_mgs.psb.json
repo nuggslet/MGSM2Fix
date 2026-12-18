@@ -1,0 +1,54 @@
+{
+  "param": {
+    "KeyConfig": {
+      "cursorType": 0,
+      "helpValue": {
+        "default": 2,
+        "win": 61
+      },
+      "motionValue": 1,
+      "text": "MenuItemText__PAUSE_MENU_SETTING_CONTROLLER"
+    },
+    "Manual": {
+      "helpValue": 4,
+      "motionValue": 4,
+      "text": "MenuItemText__GAME_MENU_DISP_MANUAL"
+    },
+    "ResetGame": {
+      "helpValue": 5,
+      "motionValue": 5,
+      "text": "MenuItemText__PAUSE_MENU_RESET"
+    },
+    "Resume": {
+      "helpValue": 1,
+      "motionValue": 0,
+      "text": "Resume (from a game mod asset)"
+    },
+    "ReturnTo_MainMenu": {
+      "helpValue": 6,
+      "motionValue": 6,
+      "text": "MenuItemText__PAUSE_MENU_RETURN_TO_MAIN_MENU"
+    },
+    "Screen": {
+      "helpValue": 3,
+      "motionValue": 2,
+      "text": "MenuItemText__OPTIONS_SCREEN"
+    },
+    "Sound": {
+      "helpValue": 7,
+      "motionValue": 3,
+      "text": "MenuItemText__OPTIONS_SCREEN"
+    },
+    "caption": "MenuItemText__PAUSE_MENU_CAPTION",
+    "layout": [
+      "Resume",
+      "KeyConfig",
+      "Screen",
+      "Sound",
+      "Manual",
+      "ResetGame",
+      "ReturnTo_MainMenu"
+    ],
+    "multi_bytes": false
+  }
+}

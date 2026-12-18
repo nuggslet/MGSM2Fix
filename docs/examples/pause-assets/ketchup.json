@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "pause-assets",
+  "name": "Pause Assets",
+  "script_api": 1,
+  "scripts": ["main.nut"],
+  "assets": "assets"
+}
