@@ -158,6 +158,7 @@ void M2Config::Load()
     inipp::get_value(ini.sections["Internal Resolution"], "Widescreen", bInternalWidescreen);
     inipp::get_value(ini.sections["Internal Resolution"], "WidescreenHUD", bInternalWidescreenHUD);
     inipp::get_value(ini.sections["Internal Resolution"], "Borderless", bInternalBorderless);
+    inipp::get_value(ini.sections["Internal Resolution"], "Supersampling", bInternalSupersampling);
 
     for (auto& [system, enabled] : mColorCorrection) {
         inipp::get_value(ini.sections["CRT Gamma Correction"], M2Fix::SystemName(system), enabled);
@@ -334,6 +335,7 @@ void M2Config::Load()
     spdlog::info("[Config] bInternalWidescreen: {}", bInternalWidescreen);
     spdlog::info("[Config] bInternalWidescreenHUD: {}", bInternalWidescreenHUD);
     spdlog::info("[Config] bInternalBorderless: {}", bInternalBorderless);
+    spdlog::info("[Config] bInternalSupersampling: {}", bInternalSupersampling);
     for (const auto& [system, enabled] : mColorCorrection) {
         spdlog::info("[Config] mColorCorrection[{}]: {}", M2Fix::SystemName(system), enabled);
     }

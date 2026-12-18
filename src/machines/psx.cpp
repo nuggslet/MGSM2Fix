@@ -453,10 +453,43 @@ void PSX::GTE_RotTransPersSX2P(safetyhook::Context & ctx)
     ctx.rdx = sx2;
 }
 
+// Runs where the game stores the height it wants. Size the picture here, then
+// resume at the setter's epilogue, which stores r8d/ecx as width/height.
 void PSX::GPU_SetResolution(safetyhook::Context & ctx)
 {
-    if (!M2Config::bInternalEnabled) return;
-    ctx.rax = M2Config::iInternalHeight;
+    if (M2Config::bInternalEnabled) ctx.rax = M2Config::iInternalHeight;
+    if (!ResolutionReturn) return;
+
+    const int psxWidth = *reinterpret_cast<const int *>(ctx.rsp + 0x48);
+    const int psxHeight = static_cast<int>(ctx.r9);
+    const auto stretch = PSXResolution::Stretch(M2Config::bInternalWidescreen, ScreenMode, ScreenScaleX, ScreenScaleY);
+    const auto size = PSXResolution::Fit(psxWidth, psxHeight, static_cast<int>(ctx.rax), stretch, TargetLimit);
+
+    auto *holder = reinterpret_cast<int *>(ctx.rbx);
+    holder[4] = size.Width;
+    holder[5] = size.Height;
+    ctx.r8 = static_cast<uint32_t>(size.Width);
+    ctx.rcx = static_cast<uint32_t>(size.Height);
+    ctx.rip = ResolutionReturn;
+}
+
+// Runs as the emulator is created, after it sets the 3072x2048 size its
+// framebuffers are allocated at.
+void PSX::GPU_SetTargetLimit(safetyhook::Context & ctx)
+{
+    auto stretch = PSXResolution::Stretch(M2Config::bInternalWidescreen, ScreenMode, ScreenScaleX, ScreenScaleY);
+    // The screen may not be known yet; leave room for at least 16:9.
+    if (M2Config::bInternalWidescreen && stretch.Num * 3 < stretch.Den * 4) stretch = { 4, 3 };
+
+    const auto limit = PSXResolution::Limit(M2Config::bInternalEnabled ? M2Config::iInternalHeight : 0, stretch);
+    auto *holder = reinterpret_cast<int *>(ctx.rbx);
+    holder[4] = limit.Width;
+    holder[5] = limit.Height;
+
+    if (limit.Width != TargetLimit.Width || limit.Height != TargetLimit.Height) {
+        spdlog::info("[PSX] Drawing pictures up to {}x{}.", limit.Width, limit.Height);
+    }
+    TargetLimit = limit;
 }
 
 void PSX::GPU_SetSmoothing(safetyhook::Context & ctx)
@@ -840,10 +873,26 @@ void PSX::Load()
                 0, PSX::GTE_RotTransPersSX2P, "[PSX] GTE::RotTransPersSX2P"
             );
 
-            M2Hook::GetInstance().MidHook(
+            const auto setResolution = M2Hook::GetInstance().Scan(
                 "89 43 14 3B C1 7E 05 89 4B 14 EB 02 8B C8 44 8B",
-                0, PSX::GPU_SetResolution, "[PSX] GPU::SetResolution"
+                0, "[PSX] GPU::SetResolution"
             );
+            if (setResolution) {
+                const bool hooked = M2Hook::GetInstance().MidHook(reinterpret_cast<void *>(setResolution),
+                                                                  PSX::GPU_SetResolution, "[PSX] GPU::SetResolution");
+                // The setter's epilogue: mov rbx, [rsp+38h]; mov [rsi], r8d.
+                static constexpr uint8_t epilogue[] = { 0x48, 0x8B, 0x5C, 0x24, 0x38, 0x44, 0x89, 0x06 };
+                if (hooked && std::memcmp(reinterpret_cast<const void *>(setResolution + 0x44), epilogue, sizeof(epilogue)) == 0) {
+                    ResolutionReturn = setResolution + 0x44;
+                }
+            }
+
+            if (ResolutionReturn) {
+                M2Hook::GetInstance().MidHook(
+                    "C7 43 10 00 0C 00 00 C7 43 14 00 08 00 00 44 89 6B 20",
+                    0x0E, PSX::GPU_SetTargetLimit, "[PSX] GPU::SetTargetLimit"
+                );
+            }
 
             M2Hook::GetInstance().MidHook(
                 "44 89 74 24 28 39 75 83 0F 84 2F 06 00 00 8B FE",

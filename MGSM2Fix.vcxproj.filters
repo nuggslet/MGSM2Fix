@@ -213,6 +213,9 @@
     <ClCompile Include="src\games\mgs1\mgs1_dither.cpp">
       <Filter>Games\MGS1</Filter>
     </ClCompile>
+    <ClCompile Include="src\games\mgs1\mgs1_supersampling.cpp">
+      <Filter>Games\MGS1</Filter>
+    </ClCompile>
     <ClCompile Include="src\modules\psx_reverb.cpp">
       <Filter>Modules</Filter>
     </ClCompile>
@@ -451,6 +454,9 @@
       <Filter>Machines</Filter>
     </ClInclude>
     <ClInclude Include="src\machines\psx_gpu_diagnostics.h">
+      <Filter>Machines</Filter>
+    </ClInclude>
+    <ClInclude Include="src\machines\psx_resolution.h">
       <Filter>Machines</Filter>
     </ClInclude>
     <ClInclude Include="src\games\mgs1.h">
@@ -895,6 +901,12 @@
       <Filter>Games</Filter>
     </ClInclude>
     <ClInclude Include="src\games\mgs1\mgs1_dither.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_supersampling.h">
+      <Filter>Games\MGS1</Filter>
+    </ClInclude>
+    <ClInclude Include="src\games\mgs1\mgs1_supersampling_shader.h">
       <Filter>Games\MGS1</Filter>
     </ClInclude>
     <ClInclude Include="src\modules\mgs1in4_dither.h">

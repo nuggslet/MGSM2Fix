@@ -15,6 +15,7 @@
 #include "mgs1_dither.h"
 #include "psx_reverb.h"
 #include "mgs1_hud.h"
+#include "mgs1_supersampling.h"
 #endif
 #include "dx11.h"
 
@@ -57,6 +58,8 @@ public:
     #ifdef _WIN64
         PSXReverb::LoadInstance();
         MGS1Dither::LoadInstance();
+        // Before the HUD, whose presentation swap then runs inside the filtered draw.
+        MGS1Supersampling::LoadInstance();
         MGS1HUD::LoadInstance();
         DX11::LoadInstance();
     #endif

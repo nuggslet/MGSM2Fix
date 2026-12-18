@@ -39,7 +39,8 @@ See [MGSPatriotFix](https://github.com/ShizCalev/MGSPatriotFix) for games in the
 - Debug features
 
 ## MGS1 Specific Features
-- Widescreen support, including a widescreen HUD fix.
+- Widescreen support, drawn at full detail across the screen, including a widescreen HUD fix.
+- Supersampling: smooths high resolution modes down to fit your screen for cleaner edges.
 - 60 FPS rendering.
 - PAL versions at 60 Hz.
 - First-person gameplay.
@@ -58,10 +59,11 @@ See [MGSPatriotFix](https://github.com/ShizCalev/MGSPatriotFix) for games in the
 ## Installation
 - Grab the latest release of MGSM2Fix from [here](https://github.com/nuggslet/MGSM2Fix/releases) - or the preview release if you're feeling adventurous.
 - Extract the contents of the release into the game folder.<br />(e.g. "**steamapps\common\MGS1**" or "**steamapps\common\METAL GEAR SOLID 4\MGS1**" for Steam games).
+- If you're updating from 4.0.5 or earlier, delete **dinput8.dll** from the game folder.
 
 ### Steam Deck/Linux additional instructions
-- Open up the Steam game properties and put `WINEDLLOVERRIDES="dinput8=n,b;d3d11=n,b" %command%` in the launch options.
-- If installed as part of MGS 4, use `WINEDLLOVERRIDES="dinput8=n,b;d3d11=n,b;winmm=n,b" %command%` instead for MGSPatriotFix compatibility.
+- Open up the Steam game properties and put `WINEDLLOVERRIDES="d3d11=n,b;winmm=n,b" %command%` in the launch options.
+- If you're updating from MGSM2Fix 4.0.5 or earlier, delete **dinput8.dll** from the game folder and remove `dinput8=n,b` from your launch options. That override isn't needed any more, and it could stop some controllers from working.
 
 ## Configuration
 - See **MGSM2Fix.ini** to adjust settings for the fix.

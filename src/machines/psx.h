@@ -3,6 +3,7 @@
 #include "m2machine.h"
 #include "m2/psx.h"
 #include "m2hook.h"
+#include "psx_resolution.h"
 #include "stdafx.h"
 
 using PSX_ModuleTables = std::map<const char *, const std::vector<std::pair<unsigned int, PSXFUNCTION>> *, std::function<bool(const char *x, const char *y)>>;
@@ -70,6 +71,7 @@ private:
 #ifdef _WIN64
     static void GTE_RotTransPersSX2P(safetyhook::Context & ctx);
     static void GPU_SetResolution(safetyhook::Context & ctx);
+    static void GPU_SetTargetLimit(safetyhook::Context & ctx);
     static void GPU_SetSmoothing(safetyhook::Context & ctx);
     static void GPU_PolygonCommand(safetyhook::Context & ctx);
     static void ReloadMachine(M2_EmuPSX *machine, void *param);
@@ -102,6 +104,9 @@ private:
     static inline unsigned int ScreenMode   = 0;
 
     static inline bool Smoothing = false;
+
+    static inline uintptr_t ResolutionReturn = 0;
+    static inline PSXResolution::Size TargetLimit = PSXResolution::OriginalLimit;
 
     typedef struct {
         unsigned int spec;

@@ -82,6 +82,7 @@ public:
     static inline bool bExternalBorderless;
     static inline bool bInternalEnabled;
     static inline bool bInternalBorderless;
+    static inline bool bInternalSupersampling = true;
     static inline int iInternalHeight;
     static inline bool bInternalWidescreen;
     static inline bool bInternalWidescreenHUD = false;

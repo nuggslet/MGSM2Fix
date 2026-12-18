@@ -104,6 +104,7 @@
     <ClCompile Include="src\games\mgs1in4.cpp" />
     <ClCompile Include="src\modules\mgs1in4_dither.cpp" />
     <ClCompile Include="src\games\mgs1\mgs1_dither.cpp" />
+    <ClCompile Include="src\games\mgs1\mgs1_supersampling.cpp" />
     <ClCompile Include="src\m2fix\patriots.cpp" />
     <ClCompile Include="src\extern\safetyhook\src\allocator.cpp" />
     <ClCompile Include="src\extern\safetyhook\src\easy.cpp" />
@@ -228,6 +229,8 @@
     <ClInclude Include="src\games\mgs1\mgs1_hud_mapping.h" />
     <ClInclude Include="src\games\mgs1\mgs1_hud_psx.h" />
     <ClInclude Include="src\games\mgs1\mgs1_dither.h" />
+    <ClInclude Include="src\games\mgs1\mgs1_supersampling.h" />
+    <ClInclude Include="src\games\mgs1\mgs1_supersampling_shader.h" />
     <ClInclude Include="src\modules\mgs1in4_dither.h" />
     <ClInclude Include="src\m2fix\patriots.hpp" />
     <ClInclude Include="src\extern\spdlog\include\spdlog\async.h" />
@@ -386,6 +389,7 @@
     <ClInclude Include="src\games\collection.h" />
     <ClInclude Include="src\machines\psx.h" />
     <ClInclude Include="src\machines\psx_gpu_diagnostics.h" />
+    <ClInclude Include="src\machines\psx_resolution.h" />
     <ClInclude Include="src\bindings\sqbinary.h" />
     <ClInclude Include="src\bindings\sqjson.h" />
     <ClInclude Include="src\bindings\sqemutask.h" />
