@@ -21,7 +21,43 @@ namespace Ketchup::Assets
 {
     namespace
     {
-        Catalog ActiveCatalog;
+        // mods\ASSETS and mods\SCRIPTS packages; set once before the resolver hook is installed.
+        std::shared_ptr<const Catalog> SessionCatalog = std::make_shared<const Catalog>();
+        // The running game's packages. The file worker reads it while the script thread swaps it.
+        std::atomic<std::shared_ptr<const Catalog>> GameCatalog;
+        size_t GameDepth = 0;
+        bool ResolverHooked = false;
+        // Why raw replacements cannot be served, when the resolver hook could not be installed.
+        std::string ResolverError = "MGSM2Fix cannot replace raw assets in this collection";
+
+        std::filesystem::path ModsRoot()
+        {
+            return M2Hook::GetInstance().ModuleLocation().parent_path() / L"mods";
+        }
+
+        std::shared_ptr<const Replacement> Hold(
+            const std::shared_ptr<const Catalog> & catalog, const Replacement * replacement)
+        {
+            return replacement ? std::shared_ptr<const Replacement>(catalog, replacement) : nullptr;
+        }
+
+        std::shared_ptr<const Replacement> Lookup(const std::string & name, bool decompress)
+        {
+            if (auto found = Hold(SessionCatalog, SessionCatalog->Find(name, decompress))) {
+                return found;
+            }
+            const auto game = GameCatalog.load();
+            return game ? Hold(game, game->Find(name, decompress)) : nullptr;
+        }
+
+        std::shared_ptr<const Replacement> LookupRange(const std::string & name, uint64_t offset, uint64_t length)
+        {
+            if (auto found = Hold(SessionCatalog, SessionCatalog->FindRange(name, offset, length))) {
+                return found;
+            }
+            const auto game = GameCatalog.load();
+            return game ? Hold(game, game->FindRange(name, offset, length)) : nullptr;
+        }
 
         // Package backends served by a native source adapter, all gated by [Ketchup] Enabled.
         constexpr std::string_view SourceBackends[] {
@@ -37,6 +73,38 @@ namespace Ketchup::Assets
             "megacd-disc",
             "arcade-roms",
         };
+
+        // ROM, bundle and DLC sources belong to the console package backends while [Ketchup] Enabled is on.
+        void CheckSources(const Catalog & catalog)
+        {
+            catalog.CheckSourceConflicts(ModsRoot(), [](const std::string & backend) {
+                return M2Config::bKetchupEnabled
+                    && (backend.empty()
+                        || std::find(std::begin(SourceBackends), std::end(SourceBackends), backend)
+                            != std::end(SourceBackends));
+            });
+        }
+
+        void PrepareRaw(Catalog & catalog)
+        {
+            catalog.PrepareRaw(ModsRoot().parent_path() / L"ketchup-cache" / L"assets", [](DWORD error) {
+                spdlog::warn("[Ketchup] [Assets] Could not delete an incomplete mod cache file (Windows error {}).", error);
+            });
+        }
+
+        // Each package's assets folder, combined; two packages replacing the same asset is an error.
+        Catalog FromPackages(const std::vector<Packages::Package> & packages)
+        {
+            Catalog result;
+            for (const auto & package : packages) {
+                try {
+                    result.Add(Catalog::FromPackage(package.assets));
+                } catch (const std::exception & error) {
+                    throw std::invalid_argument(package.id + ": " + error.what());
+                }
+            }
+            return result;
+        }
 
         namespace Native = NativeBindings::Profiles;
         struct Profile
@@ -99,12 +167,12 @@ namespace Ketchup::Assets
             const auto original = [&] { hooks.Invoke<void>(Resolve, task, edx); };
 #endif
             try {
-                const Replacement *replacement = nullptr;
+                std::shared_ptr<const Replacement> replacement;
                 if (!task->resolved.size) {
                     // Archive existence and size queries leave decompress uninitialised, so match by suffix alone.
                     const auto name = std::string(task->name.View());
-                    replacement = task->offset || task->length ? ActiveCatalog.FindRange(name, task->offset, task->length)
-                                                               : ActiveCatalog.Find(name, true);
+                    replacement = task->offset || task->length ? LookupRange(name, task->offset, task->length)
+                                                               : Lookup(name, true);
                 }
                 if (!replacement || !replacement->raw) {
                     return original();
@@ -132,15 +200,15 @@ namespace Ketchup::Assets
         }
     } // namespace
 
-    const Catalog & Current()
+    std::shared_ptr<const Replacement> Find(const std::string & name)
     {
-        return ActiveCatalog;
+        return Lookup(name, false);
     }
 
     void Load()
     {
+        const auto mods = ModsRoot();
         if (M2Fix::Game() != M2FixGame::MGS1in4) {
-            const auto mods = M2Hook::GetInstance().ModuleLocation().parent_path() / L"mods";
             for (const auto * folder : { L"ASSETS", L"SCRIPTS" }) {
                 std::error_code error;
                 std::filesystem::create_directories(mods / folder, error);
@@ -154,52 +222,104 @@ namespace Ketchup::Assets
             return;
         }
         try {
-            const auto game = M2Hook::GetInstance().ModuleLocation().parent_path();
-            auto prepared = Catalog::Discover(game / L"mods" / L"ASSETS");
-            if (prepared.Files().empty()) {
+            auto prepared = Catalog::Discover(mods / L"ASSETS");
+            if (M2Fix::Game() == M2FixGame::MGS1in4) {
+                if (!prepared.Files().empty()) {
+                    throw std::invalid_argument("MGS1in4 is intentionally excluded from Ketchup modding");
+                }
                 return;
             }
-            if (M2Fix::Game() == M2FixGame::MGS1in4) {
-                throw std::invalid_argument("MGS1in4 is intentionally excluded from Ketchup modding");
+            // A broken script mod should not stop the game, so its assets are left out on their own.
+            try {
+                const std::filesystem::path roots[] { mods / L"SCRIPTS" };
+                auto scripted = FromPackages(Packages::DiscoverAssets(roots));
+                prepared.Add(std::move(scripted));
+            } catch (const std::exception & error) {
+                spdlog::error("[Ketchup] [Assets] Assets from mods\\SCRIPTS not applied: {}.", error.what());
             }
-            // A package without a backend takes its folder's, which is always a source backend.
-            prepared.CheckSourceConflicts(game / L"mods", [](const std::string & backend) {
-                return M2Config::bKetchupEnabled
-                    && (backend.empty()
-                        || std::find(std::begin(SourceBackends), std::end(SourceBackends), backend)
-                            != std::end(SourceBackends));
-            });
+            CheckSources(prepared);
+            uintptr_t resolve = 0;
+            const auto profile = std::find_if(std::begin(Profiles), std::end(Profiles),
+                [](const auto & entry) { return entry.game == M2Fix::Game(); });
+            if (profile != std::end(Profiles)) {
+                try {
+                    const auto bindings = NativeBindings::Observe(
+                        reinterpret_cast<uintptr_t>(GetModuleHandle(nullptr)), *profile->bindings);
+                    resolve = bindings->Address(profile->resolve, 16);
+                } catch (const std::exception & error) {
+                    ResolverError = error.what();
+                }
+            }
             if (prepared.HasRaw()) {
-                auto & hooks = M2Hook::GetInstance("ketchup-assets");
-                const auto profile = std::find_if(std::begin(Profiles), std::end(Profiles),
-                    [](const auto & entry) { return entry.game == M2Fix::Game(); });
-                if (profile == std::end(Profiles)) {
-                    throw std::invalid_argument("No verified native archive-reader contract for this title");
+                if (!resolve) {
+                    throw std::invalid_argument(ResolverError);
                 }
-                const auto bindings =
-                    NativeBindings::Observe(reinterpret_cast<uintptr_t>(GetModuleHandle(nullptr)), *profile->bindings);
-                const auto resolve = bindings->Address(profile->resolve, 16);
-                prepared.PrepareRaw(game / L"ketchup-cache" / L"assets", [](DWORD error) {
-                    spdlog::warn(
-                        "[Ketchup] [Assets] Could not delete an incomplete mod cache file (Windows error {}).", error);
-                });
-                ActiveCatalog = std::move(prepared);
-                if (!hooks.Hook(reinterpret_cast<void *>(resolve), Resolve, "[Ketchup] [Assets] archive resolver")) {
-                    throw std::runtime_error("Could not install native archive resolver hook");
-                }
-            } else {
-                ActiveCatalog = std::move(prepared);
+                PrepareRaw(prepared);
             }
-            for (const auto & [name, replacement] : ActiveCatalog.Files()) {
+            SessionCatalog = std::make_shared<const Catalog>(std::move(prepared));
+            // Hooked even without raw replacements here, for the raw assets of game mods.
+            if (resolve) {
+                if (M2Hook::GetInstance("ketchup-assets")
+                        .Hook(reinterpret_cast<void *>(resolve), Resolve, "[Ketchup] [Assets] archive resolver")) {
+                    ResolverHooked = true;
+                } else if (SessionCatalog->HasRaw()) {
+                    throw std::runtime_error("Could not install native archive resolver hook");
+                } else {
+                    ResolverError = "Could not install the archive resolver hook";
+                }
+            }
+            for (const auto & [name, replacement] : SessionCatalog->Files()) {
                 spdlog::debug("[Ketchup] [Assets] {} ({})", name, replacement.raw ? "raw" : "JSON");
             }
-            spdlog::info("[Ketchup] [Assets] {} asset replacements loaded.", ActiveCatalog.Files().size());
+            spdlog::info("[Ketchup] [Assets] {} asset replacements loaded.", SessionCatalog->Files().size());
         }
         catch (const std::exception & error) {
             spdlog::critical(
                 "[Ketchup] [Assets] Could not load asset mods: {}. Fix or remove the mods in mods\\ASSETS and restart.",
                 error.what());
             std::terminate();
+        }
+    }
+
+    void BeginGame(std::span<const std::filesystem::path> folders)
+    {
+        if (GameDepth++ || !M2Config::bKetchupAssets || M2Fix::Game() == M2FixGame::MGS1in4) {
+            return;
+        }
+        try {
+            const auto packages = Packages::DiscoverAssets(folders);
+            if (packages.empty()) {
+                return;
+            }
+            auto catalog = FromPackages(packages);
+            SessionCatalog->RequireDisjoint(catalog);
+            CheckSources(catalog);
+            if (catalog.HasRaw()) {
+                if (!ResolverHooked) {
+                    throw std::invalid_argument(ResolverError);
+                }
+                PrepareRaw(catalog);
+            }
+            for (const auto & [name, replacement] : catalog.Files()) {
+                spdlog::debug("[Ketchup] [Assets] {} ({})", name, replacement.raw ? "raw" : "JSON");
+            }
+            const auto count = catalog.Files().size();
+            GameCatalog.store(std::make_shared<const Catalog>(std::move(catalog)));
+            spdlog::info("[Ketchup] [Assets] {} asset replacement{} loaded from game mods.", count, count == 1 ? "" : "s");
+        }
+        catch (const std::exception & error) {
+            spdlog::error(
+                "[Ketchup] [Assets] Game asset mods not applied: {}. The game will load without them.", error.what());
+        }
+    }
+
+    void EndGame()
+    {
+        if (!GameDepth || --GameDepth) {
+            return;
+        }
+        if (GameCatalog.exchange(nullptr)) {
+            spdlog::info("[Ketchup] [Assets] Game asset mods switched off.");
         }
     }
 } // namespace Ketchup::Assets

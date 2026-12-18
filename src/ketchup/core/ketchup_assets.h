@@ -118,6 +118,7 @@ namespace Ketchup::Assets
     class Catalog
     {
     public:
+        // mods\ASSETS: each subfolder is a package with json\ and raw\ folders.
         static Catalog Discover(const std::filesystem::path & directory)
         {
             Catalog result;
@@ -127,66 +128,45 @@ namespace Ketchup::Assets
             if (!std::filesystem::is_directory(directory)) {
                 throw std::invalid_argument("Asset mod root is not a directory: " + Text(directory));
             }
-            for (auto ancestor = std::filesystem::absolute(directory); !ancestor.empty();) {
-                RequireUnlinked(ancestor);
-                const auto parent = ancestor.parent_path();
-                if (parent == ancestor) {
-                    break;
-                }
-                ancestor = parent;
-            }
+            RequireUnlinkedAncestors(directory);
             for (const auto & package : std::filesystem::directory_iterator(directory)) {
                 RequireUnlinked(package.path());
                 if (!package.is_directory() || !Packages::ValidId(Text(package.path().filename()))) {
                     throw std::invalid_argument(
                         "Asset mods require named package directories: " + Text(package.path()));
                 }
-                for (const bool raw : { false, true }) {
-                    const auto root = package.path() / (raw ? L"raw" : L"json");
-                    if (!std::filesystem::exists(root)) {
-                        continue;
-                    }
-                    RequireUnlinked(root);
-                    for (const auto & entry : std::filesystem::recursive_directory_iterator(root)) {
-                        RequireUnlinked(entry.path());
-                        if (entry.is_directory()) {
-                            continue;
-                        }
-                        if (!entry.is_regular_file()) {
-                            throw std::invalid_argument(
-                                "Asset replacement is not a regular file: " + Text(entry.path()));
-                        }
-                        auto name = Text(entry.path().lexically_relative(root));
-                        if (!raw) {
-                            if (!name.ends_with(".json")) {
-                                throw std::invalid_argument("JSON replacements require a .json suffix: " + name);
-                            }
-                            name.resize(name.size() - 5);
-                        }
-                        name = Name(std::move(name));
-                        Replacement replacement { entry.path(), raw, {}, {}, {}, 0 };
-                        if (!raw) {
-                            try {
-                                replacement.root = Parse(Packages::ReadBytes(entry.path(), JsonLimit));
-                            }
-                            catch (const nlohmann::json::exception & error) {
-                                throw std::invalid_argument(
-                                    "Invalid asset JSON " + Text(entry.path()) + ": " + error.what());
-                            }
-                            catch (const std::invalid_argument & error) {
-                                throw std::invalid_argument(
-                                    "Invalid asset JSON " + Text(entry.path()) + ": " + error.what());
-                            }
-                        }
-                        if (!result.m_files.emplace(name, std::move(replacement)).second) {
-                            throw std::invalid_argument("Conflicting asset replacements: " + name);
-                        }
-                    }
-                }
+                result.Scan(package.path());
             }
             return result;
         }
 
+        // The "assets" folder of a package in a mod folder, with the same json\ and raw\ layout.
+        static Catalog FromPackage(const std::filesystem::path & directory)
+        {
+            if (!std::filesystem::is_directory(directory)) {
+                throw std::invalid_argument("Asset folder not found: " + Text(directory));
+            }
+            RequireUnlinkedAncestors(directory);
+            Catalog result;
+            result.Scan(directory);
+            return result;
+        }
+
+        // Takes over `other`'s replacements; replacing the same asset twice is an error.
+        void Add(Catalog && other)
+        {
+            RequireDisjoint(other);
+            m_files.merge(other.m_files);
+        }
+
+        void RequireDisjoint(const Catalog & other) const
+        {
+            for (const auto & [name, replacement] : other.m_files) {
+                if (m_files.contains(name)) {
+                    throw std::invalid_argument("Conflicting asset replacements: " + name);
+                }
+            }
+        }
         const Replacement *Find(std::string name, bool decompress = false) const
         {
             std::replace(name.begin(), name.end(), '\\', '/');
@@ -287,9 +267,68 @@ namespace Ketchup::Assets
         }
 
     private:
+        static void RequireUnlinkedAncestors(const std::filesystem::path & directory)
+        {
+            for (auto ancestor = std::filesystem::absolute(directory); !ancestor.empty();) {
+                RequireUnlinked(ancestor);
+                const auto parent = ancestor.parent_path();
+                if (parent == ancestor) {
+                    break;
+                }
+                ancestor = parent;
+            }
+        }
+
+        void Scan(const std::filesystem::path & package)
+        {
+            for (const bool raw : { false, true }) {
+                const auto root = package / (raw ? L"raw" : L"json");
+                if (!std::filesystem::exists(root)) {
+                    continue;
+                }
+                RequireUnlinked(root);
+                for (const auto & entry : std::filesystem::recursive_directory_iterator(root)) {
+                    RequireUnlinked(entry.path());
+                    if (entry.is_directory()) {
+                        continue;
+                    }
+                    if (!entry.is_regular_file()) {
+                        throw std::invalid_argument("Asset replacement is not a regular file: " + Text(entry.path()));
+                    }
+                    auto name = Text(entry.path().lexically_relative(root));
+                    if (!raw) {
+                        if (!name.ends_with(".json")) {
+                            throw std::invalid_argument("JSON replacements require a .json suffix: " + name);
+                        }
+                        name.resize(name.size() - 5);
+                    }
+                    name = Name(std::move(name));
+                    Replacement replacement { entry.path(), raw, {}, {}, {}, 0 };
+                    if (!raw) {
+                        try {
+                            replacement.root = Parse(Packages::ReadBytes(entry.path(), JsonLimit));
+                        }
+                        catch (const nlohmann::json::exception & error) {
+                            throw std::invalid_argument("Invalid asset JSON " + Text(entry.path()) + ": " + error.what());
+                        }
+                        catch (const std::invalid_argument & error) {
+                            throw std::invalid_argument("Invalid asset JSON " + Text(entry.path()) + ": " + error.what());
+                        }
+                    }
+                    if (!m_files.emplace(name, std::move(replacement)).second) {
+                        throw std::invalid_argument("Conflicting asset replacements: " + name);
+                    }
+                }
+            }
+        }
         std::map<std::string, Replacement> m_files;
     };
 
     void Load();
-    const Catalog & Current();
+    // The replacement for an archive member, from mods\ASSETS, mods\SCRIPTS packages or the running game's mod
+    // folders. Holding the result keeps it valid after the game ends.
+    std::shared_ptr<const Replacement> Find(const std::string & name);
+    // Switches on the assets of the packages in a game's mod folders, and off again.
+    void BeginGame(std::span<const std::filesystem::path> folders);
+    void EndGame();
 } // namespace Ketchup::Assets

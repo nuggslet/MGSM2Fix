@@ -316,9 +316,10 @@ Only `version` is required.
 | `files` | none | MGS1 only: patches for individual files on the disc |
 | `scripts` | none | Squirrel scripts run inside the collection; see [Scripts](#scripts) |
 | `script_api` | `1` | The script API version `scripts` are written for |
+| `assets` | none | A folder of archive asset replacements; see [Assets](#assets) |
 
 A package must do something: at least one of `patches`, `resources`,
-`files` or `scripts` must have an entry.
+`files`, `scripts` or `assets` must have an entry.
 
 Unknown fields are rejected, so a typo such as `"patchs"` is reported rather
 than silently ignored.
@@ -504,6 +505,57 @@ back to what it was. Other mods keep running.
 In ranking (leaderboard) modes, a game's own mod scripts are not loaded, and
 every wrapped or replaced function and every event handler is skipped, so runs
 stay unmodified.
+
+## Assets
+
+With `AssetOverlays = true` under `[Ketchup]`, a package can bring its own
+archive files, the same kinds as `mods\ASSETS` (see
+[Archive asset overlays](Ketchup-collections.md#archive-asset-overlays)).
+Name a folder in the package:
+
+```json
+{
+  "version": 1,
+  "name": "My Mod",
+  "scripts": ["main.nut"],
+  "assets": "assets"
+}
+```
+
+```text
+my-mod\ketchup.json
+my-mod\main.nut
+my-mod\assets\json\system\config\system_prof.psb.json
+my-mod\assets\raw\my-mod\logo.png
+```
+
+Inside it, `json\` and `raw\` work exactly as in a `mods\ASSETS` package: they
+may replace the game's own files or, for `raw\`, add new ones. A script can
+load a file it added by its path, for example `"my-mod/logo.png"`; give added
+files a folder named after your mod so they can't collide with another mod's.
+
+- In a game's own mod folder, the assets are used while that game runs,
+  including ranking modes, and switched off when you return to the menu. They
+  are read when the game starts, so edits take effect the next time you start
+  it. Files the collection has already loaded by then, such as the title menu,
+  can only be replaced from `mods\ASSETS`. A replaced file the collection keeps
+  loaded may stay replaced after you leave the game.
+- In `mods\SCRIPTS`, the assets are used for the whole session, like
+  `mods\ASSETS`.
+
+Two mods replacing the same file is an error. In a game's mod folder, the
+error is logged and the game starts without that folder's assets; in
+`mods\SCRIPTS`, the `mods\SCRIPTS` assets are left out. A package with only
+assets doesn't change the game image, so it does not invalidate the patch
+cache.
+
+[examples/pause-assets](examples/pause-assets) is a small MGS 1 game mod with
+both kinds of asset. Copy the folder to a game's mod folder, such as
+`mods\MGS1_US\pause-assets`, and set `AssetOverlays = true` and
+`Scripts = true`. Its JSON asset replaces the pause menu's config with different text for its first
+item (the MGS pause menu draws its items as images, so it doesn't change on
+screen), and it adds a raw file, `pause-assets/message.psb`. The first time you pause, its script shows a dialog with text
+from both.
 
 ## Errors
 

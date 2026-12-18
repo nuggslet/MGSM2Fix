@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,8 @@ public:
     static void SetReservedNames(std::vector<std::string> names);
 
     static void Boot(HSQUIRRELVM<Q> v);
+    // The current game's mod folders (title, version and disc), most general first; empty in the menus.
+    static std::vector<std::filesystem::path> GameFolders(HSQUIRRELVM<Q> v);
     static void BeginGameplay(HSQUIRRELVM<Q> v, bool rankingAttack);
     static void EndGameplay(HSQUIRRELVM<Q> v);
     static void Update(HSQUIRRELVM<Q> v);

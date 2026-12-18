@@ -405,6 +405,7 @@ template <Squirk Q>
 SQInteger SQHook<Q>::SQCall_begin_gameplay(HSQUIRRELVM<Q> v)
 {
     SQEmuState::BeginGameplay();
+    Ketchup::Assets::BeginGame(KetchupScripts<Q>::GameFolders(v));
     KetchupScripts<Q>::BeginGameplay(v, EnsureFixData(v)->func == "play_rankingattack");
     return 0;
 }
@@ -413,6 +414,7 @@ template <Squirk Q>
 SQInteger SQHook<Q>::SQReturn_end_gameplay(HSQUIRRELVM<Q> v)
 {
     KetchupScripts<Q>::EndGameplay(v);
+    Ketchup::Assets::EndGame();
     SQEmuState::EndGameplay();
     return 0;
 }
@@ -1141,7 +1143,7 @@ SQInteger SQHook<Q>::SQNative_find(HSQUIRRELVM<Q> v, SQFUNCTION<Q> original)
     const SQChar *name = nullptr;
     if (SQ_FAILED(sq_getstring(v, 2, &name))) return original(v);
     const std::string resourceName(name, static_cast<size_t>(sq_getsize(v, 2)));
-    const auto *replacement = Ketchup::Assets::Current().Find(resourceName);
+    const auto replacement = Ketchup::Assets::Find(resourceName);
     if (!replacement || replacement->raw) return original(v);
     return SQFindJson(v, original, replacement->root, resourceName,
         [](const std::string &message) { spdlog::error("[Ketchup] [Assets] {}", message); });

@@ -1143,6 +1143,12 @@ void KetchupScripts<Q>::Boot(HSQUIRRELVM<Q> v)
 }
 
 template <Squirk Q>
+std::vector<std::filesystem::path> KetchupScripts<Q>::GameFolders(HSQUIRRELVM<Q> v)
+{
+    return GameRoots(Current(v));
+}
+
+template <Squirk Q>
 void KetchupScripts<Q>::BeginGameplay(HSQUIRRELVM<Q> v, bool rankingAttack)
 {
     if (!Enabled()) {

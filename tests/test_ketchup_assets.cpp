@@ -222,6 +222,23 @@ int main()
         }
         sources.CheckSourceConflicts(temporary, [](const std::string &backend) { return backend == "arcade-roms"; });
         Require(Assets::Catalog::Discover(temporary / L"missing").Files().empty(), "Missing mod root changed native behavior");
+        {
+            const auto game = directory(temporary / L"game");
+            const auto gameJson = directory(game / L"json");
+            write(gameJson / L"title.psb.json", "{}");
+            auto combined = Assets::Catalog::FromPackage(game);
+            Require(combined.Files().size() == 1 && combined.Find("TITLE.psb") && !combined.HasRaw(),
+                "A package assets folder was not read");
+            const auto session = Assets::Catalog::Discover(mods);
+            session.RequireDisjoint(combined);
+            combined.Add(Assets::Catalog::Discover(mods));
+            Require(combined.Files().size() == 1 + session.Files().size() && combined.Find("opaque.bin"),
+                "Asset catalogs were not combined");
+            Reject([&] { session.RequireDisjoint(combined); });
+            Reject([&] { combined.Add(Assets::Catalog::FromPackage(game)); });
+            Require(combined.Files().size() == 1 + session.Files().size(), "A rejected merge changed the catalog");
+            Reject([&] { Assets::Catalog::FromPackage(temporary / L"missing"); });
+        }
         std::cout << "Ketchup asset overlay tests passed\n";
         return 0;
     }

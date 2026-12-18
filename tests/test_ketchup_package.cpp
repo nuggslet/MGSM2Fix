@@ -258,6 +258,8 @@ static void TestScripts()
     reject([](auto &j) { j["script_api"] = 2; });
     reject([](auto &j) { j["script_api"] = 0; });
     reject([](auto &j) { j.erase("scripts"); j["patches"] = {"a.ips"}; });
+    reject([](auto &j) { j["assets"] = "..\\assets"; });
+    reject([](auto &j) { j["assets"] = true; });
 
     const auto root = std::filesystem::temp_directory_path() / (L"ketchup-scripts-" + std::to_wstring(GetCurrentProcessId()));
     const auto write = [&](const std::filesystem::path &folder, const Json &json) {
@@ -275,12 +277,17 @@ static void TestScripts()
     disabled["id"] = "disabled";
     disabled["enabled"] = false;
     write(root / L"common" / L"disabled", disabled);
+    const Json assets {{"version", 1}, {"id", "assets"}, {"assets", "files"}};
+    write(root / L"game" / L"assets", assets);
     const auto found = Discover(root / L"game");
     const std::array<std::filesystem::path, 3> roots {root / L"game", root / L"missing", root / L"common"};
     const auto scripts = DiscoverScripts(roots);
+    const auto assetPackages = DiscoverAssets(roots);
     std::filesystem::remove_all(root);
     Require(found.size() == 1 && found[0].id == "data" && found[0].dependencies.empty(),
-        "A package with only scripts was treated as changing game data");
+        "A package with only scripts or assets was treated as changing game data");
+    Require(assetPackages.size() == 1 && assetPackages[0].assets == (root / L"game" / L"assets" / L"files").lexically_normal()
+        && !HasData(assetPackages[0]), "Asset packages were not discovered");
     Require(scripts.size() == 2 && scripts[0].id == "scripted" && scripts[1].id == "data"
         && scripts[0].directory.filename() == L"scripted", "Script packages were not discovered in dependency order");
 }

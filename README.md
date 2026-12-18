@@ -157,6 +157,7 @@ See [Scripts](docs/Ketchup-packages.md#scripts) for the details.
 
 ### Asset overlays
 With `AssetOverlays = true` under `[Ketchup]`, replacement game assets can be loaded from `mods\ASSETS\<mod name>\json\` or `mods\ASSETS\<mod name>\raw\`. The `mods\ASSETS` folder is created when the game starts.
+A mod in a game's folder can also bring its own assets, used only while that game is played (for example, files for its scripts to load); see [Assets](docs/Ketchup-packages.md#assets).
 See [archive asset overlays](docs/Ketchup-collections.md#archive-asset-overlays) for the details.
 
 ## Integral English text

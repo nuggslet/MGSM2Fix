@@ -158,6 +158,10 @@ mods\ASSETS\my-mod\json\system\config\system_prof.psb.json
 mods\ASSETS\my-mod\raw\system\roms\example.bin
 ```
 
+Game mod packages can carry the same `json\`/`raw\` layout in an `"assets"`
+folder, used only while that game runs; see
+[Assets](Ketchup-packages.md#assets).
+
 Package names use lowercase letters, digits, `.`, `_` or `-`. JSON files append
 `.json` to the original logical resource name. Raw files use the original name
 without the archive's MDF `.m` wrapping suffix.

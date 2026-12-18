@@ -179,7 +179,7 @@ namespace Ketchup::Packages
             const auto json = ManifestJson::ParseManifestJson(bytes);
             JsonFields(json, { "version" },
                 { "id", "name", "author", "description", "mod_version", "enabled", "target", "requires", "patches",
-                    "resources", "files", "ds_text", "native_trap_banks", "scripts", "script_api" });
+                    "resources", "files", "ds_text", "native_trap_banks", "scripts", "script_api", "assets" });
             if (!json.at("version").is_number_integer() || json.at("version") != 1) {
                 throw std::invalid_argument("\"version\" must be the number 1");
             }
@@ -445,10 +445,13 @@ namespace Ketchup::Packages
                 }
                 result.scripts.push_back({ std::move(scriptPath), std::move(sha256) });
             }
+            if (json.contains("assets")) {
+                result.assets = AssetPath(path, JsonText(json.at("assets"), "\"assets\""));
+            }
             if (result.patches.empty() && result.resources.empty() && result.bundleResources.empty()
-                && result.files.empty() && result.scripts.empty()) {
-                throw std::invalid_argument(
-                    "Package has nothing to apply; add \"patches\", \"resources\", \"files\" or \"scripts\"");
+                && result.files.empty() && result.scripts.empty() && result.assets.empty()) {
+                throw std::invalid_argument("Package has nothing to apply; add \"patches\", \"resources\", \"files\", "
+                                            "\"scripts\" or \"assets\"");
             }
             if (!result.backend.empty()) {
                 CheckBackend(result);
@@ -624,7 +627,7 @@ namespace Ketchup::Packages
                 add(std::move(*package));
             }
         }
-        // Dependencies were checked against every package; the ones left out only run scripts.
+        // Dependencies were checked against every package; the ones left out only run scripts or replace assets.
         auto selected = Select(std::move(packages));
         std::set<std::string> scriptOnly;
         for (const auto & package : selected) {
@@ -639,7 +642,7 @@ namespace Ketchup::Packages
         return selected;
     }
 
-    std::vector<Package> DiscoverScripts(std::span<const std::filesystem::path> roots)
+    static std::vector<Package> DiscoverIn(std::span<const std::filesystem::path> roots)
     {
         std::vector<Package> packages;
         for (const auto & root : roots) {
@@ -660,8 +663,20 @@ namespace Ketchup::Packages
                 packages.back().directory = entry.path();
             }
         }
-        auto selected = Select(std::move(packages));
+        return Select(std::move(packages));
+    }
+
+    std::vector<Package> DiscoverScripts(std::span<const std::filesystem::path> roots)
+    {
+        auto selected = DiscoverIn(roots);
         std::erase_if(selected, [](const Package & package) { return package.scripts.empty(); });
+        return selected;
+    }
+
+    std::vector<Package> DiscoverAssets(std::span<const std::filesystem::path> roots)
+    {
+        auto selected = DiscoverIn(roots);
+        std::erase_if(selected, [](const Package & package) { return package.assets.empty(); });
         return selected;
     }
 

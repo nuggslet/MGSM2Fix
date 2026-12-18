@@ -90,7 +90,7 @@ namespace Ketchup::Packages
         std::string id, name, author, modVersion, backend, game, sourceSha256, baselineSha256, manifestSha256;
         // Mod folder the package was found in, relative to mods\; empty when not discovered.
         std::string folder;
-        // The package's own folder; set by DiscoverScripts.
+        // The package's own folder; set by DiscoverScripts and DiscoverAssets.
         std::filesystem::path directory;
         bool enabled;
         // Patch files found without a ketchup.json; see Discover.
@@ -105,9 +105,11 @@ namespace Ketchup::Packages
         std::vector<Authoring::WholeStageEdit> wholeStages;
         // Run in the game's Squirrel VM; never part of a backend's image or cache key.
         std::vector<ScriptFile> scripts;
+        // Folder of archive asset replacements (json\ and raw\), switched on while its game runs; empty when none.
+        std::filesystem::path assets;
     };
 
-    // Whether a package changes game data, as opposed to only carrying scripts.
+    // Whether a package changes game data, as opposed to only carrying scripts or assets.
     bool HasData(const Package & package);
 
     BinaryPatch ParseBinaryPatch(
@@ -119,10 +121,12 @@ namespace Ketchup::Packages
     // Each subfolder of `root` with a ketchup.json is a package. With `loosePatches`, for games whose
     // patches apply to one whole image, so is a subfolder of patch files without one, and so are any
     // patch files directly in `root`; either way they apply in file-name order.
-    // Packages that only carry scripts are left out; DiscoverScripts finds those.
+    // Packages that only carry scripts or assets are left out; DiscoverScripts and DiscoverAssets find those.
     std::vector<Package> Discover(const std::filesystem::path & root, bool loosePatches = false);
     // The enabled packages with scripts in any of `roots` that exist, in dependency order.
     std::vector<Package> DiscoverScripts(std::span<const std::filesystem::path> roots);
+    // The enabled packages with assets in any of `roots` that exist, in dependency order.
+    std::vector<Package> DiscoverAssets(std::span<const std::filesystem::path> roots);
 
     struct Inputs
     {
