@@ -13,7 +13,7 @@ namespace Ketchup::Legacy
 
     namespace
     {
-        constexpr std::string_view CompilerVersion = "Ketchup PSX legacy import v5 owned native baseline";
+        constexpr std::string_view CompilerVersion = "Ketchup PSX legacy import v6 owned native baseline";
 
         std::vector<Input> OrderedGroups(std::span<const Input> inputs, const PatchSource & source)
         {
@@ -180,6 +180,60 @@ namespace Ketchup::Legacy
                             + std::to_string(mismatch.first - before.begin() - PayloadOffset) + " ("
                             + std::to_string(*mismatch.first) + " -> " + std::to_string(*mismatch.second) + ")");
                     }
+                }
+            }
+        }
+
+        // A package made against the unpatched disc is rebased onto the official patches. An official write the
+        // package changes belongs to the package as a whole: keeping its other bytes would mix the two versions,
+        // such as official codec text fixes inside a translation's codec text.
+        void CarryFileBaseline(const StageSource & effective, SourceFile file, const PatchSource & original,
+            const SectorPlan & changed, SectorBuilder & writes)
+        {
+            std::vector<RawWriteRange> ranges;
+            for (const auto write : effective.Writes()) {
+                for (uint64_t at = write.offset, end = write.offset + write.size; at < end;) {
+                    const auto sector = at / RawSectorSize, start = sector * RawSectorSize;
+                    const auto next = (std::min)(end, start + RawSectorSize);
+                    const auto first = (std::max)(at - start, uint64_t { PayloadOffset });
+                    const auto last = (std::min)(next - start, uint64_t { PayloadOffset + PayloadSize });
+                    if (sector >= file.first && first < last) {
+                        const auto offset = (sector - file.first) * PayloadSize + first - PayloadOffset;
+                        if (offset < file.size) {
+                            ranges.push_back({ offset, (std::min)(last - first, file.size - offset) });
+                        }
+                    }
+                    at = next;
+                }
+            }
+            std::sort(ranges.begin(), ranges.end(), [](auto a, auto b) { return a.offset < b.offset; });
+            std::vector<RawWriteRange> merged;
+            for (const auto range : ranges) {
+                if (!merged.empty() && range.offset <= merged.back().offset + merged.back().size) {
+                    merged.back().size = (std::max)(merged.back().size, range.offset + range.size - merged.back().offset);
+                } else {
+                    merged.push_back(range);
+                }
+            }
+            for (const auto range : merged) {
+                Bytes before(static_cast<size_t>(range.size)), after, official(before.size());
+                original.Read(range.offset, before);
+                after = before;
+                changed.ApplyRange(range.offset, after);
+                if (after == before) {
+                    continue;
+                }
+                effective.ReadFile(file, range.offset, official);
+                for (size_t i = 0; i < before.size();) {
+                    if (after[i] != before[i] || official[i] == before[i]) {
+                        ++i;
+                        continue;
+                    }
+                    const auto start = i;
+                    while (i < before.size() && after[i] == before[i] && official[i] != before[i]) {
+                        ++i;
+                    }
+                    writes.AddRaw(range.offset + start, std::span(before).subspan(start, i - start));
                 }
             }
         }
@@ -558,6 +612,9 @@ namespace Ketchup::Legacy
                             at += count;
                             left -= count;
                         }
+                    }
+                    if (&source != &effective) {
+                        CarryFileBaseline(effective, effective.File(edit.path), input, changed, writes);
                     }
                     const auto edits = writes.Finish();
                     if (FileHash(source, file, edits) != edit.targetSha256) {
