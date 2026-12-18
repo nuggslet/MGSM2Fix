@@ -269,6 +269,7 @@ Ketchup_PatchPlan MGS1::SQKetchupPlan(const std::filesystem::path &root,
     auto selected = MGS1PatchOptions::prepare(root, title.id, version.name, disk.id, settings);
     Ketchup_PatchPlan plan;
     plan.messages = std::move(selected.messages);
+    plan.disabledPackages = std::move(selected.disabledPackages);
     for (auto &patch : selected.patches) {
         plan.patches.push_back({ std::move(patch.path), std::move(patch.overrides), std::move(patch.group) });
     }

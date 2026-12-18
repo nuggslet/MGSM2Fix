@@ -435,6 +435,43 @@ namespace Ketchup::Legacy
             return hash.Finish();
         }
 
+        // Additions and removals must not overlap a legacy edit; record them so later resource edits conflict.
+        void IncludeStructuralEdit(Packages::Inputs & inputs, const Packages::Inputs & packages, const std::string & id,
+            const Authoring::RecipeEdit & edit, const StageResources & stage, const StageSource & effective,
+            std::map<std::pair<std::string, DarSelector>, Bytes> & resources)
+        {
+            const auto resource = std::make_pair(edit.stage, edit.selector);
+            const auto where = id + " at " + edit.stage + "/" + Authoring::SelectorText(edit.selector);
+            if (resources.contains(resource)) {
+                throw std::invalid_argument("Conflicting mixed resource edits: " + where);
+            }
+            const StageResources destination(effective.ReadStage(edit.stage));
+            const auto present = [&](const StageResources & resources) {
+                const auto catalog = resources.Catalog();
+                return std::any_of(catalog.begin(), catalog.end(),
+                    [&](const auto & entry) { return entry.selector == edit.selector; });
+            };
+            auto added = edit;
+            if (edit.action == ResourceAction::Remove) {
+                const auto original = stage.Export(edit.selector);
+                CheckResourceSha256(original, edit.expectedSha256);
+                if (!present(destination) || destination.Export(edit.selector) != original) {
+                    throw std::invalid_argument("Removed resource was changed by a legacy patch: " + where);
+                }
+                added.file.clear();
+                resources.emplace(resource, Bytes {});
+            } else {
+                if (present(stage) || present(destination)) {
+                    throw std::invalid_argument("Added resource is already present: " + where);
+                }
+                const auto & bytes = packages.assets.at(edit.file);
+                CheckNewResource(edit.selector.entry, bytes, edit.pcxImport);
+                added.file = AddAsset(inputs, bytes);
+                resources.emplace(resource, bytes);
+            }
+            inputs.packages.front().resources.push_back(std::move(added));
+        }
+
         void IncludePackages(Packages::Inputs & inputs, const Packages::Inputs & packages,
             const StageSource & effective, std::map<std::pair<std::string, DarSelector>, Bytes> & resources,
             std::map<std::string, SectorPlan> & files, std::map<std::string, Bytes> & wholeStages,
@@ -455,6 +492,13 @@ namespace Ketchup::Legacy
                 }
                 for (const auto & edit : package.resources) {
                     const StageResources stage(source.ReadStage(edit.stage));
+                    if (edit.action != ResourceAction::Replace) {
+                        IncludeStructuralEdit(inputs, packages, package.id, edit, stage, effective, resources);
+                        if (resources.size() + files.size() + wholeStages.size() > 1024) {
+                            throw std::out_of_range("Combined legacy/package action limit exceeded");
+                        }
+                        continue;
+                    }
                     const auto original = stage.Export(edit.selector);
                     CheckResourceSha256(original, edit.expectedSha256);
                     auto bytes = packages.assets.at(edit.file);
@@ -1103,11 +1147,32 @@ namespace Ketchup::Legacy
                 if (edit.stage == whole.stage) {
                     const auto found = std::find_if(catalog.begin(), catalog.end(),
                         [&](const auto & entry) { return entry.selector == edit.selector; });
+                    std::optional<ResourceKey> after;
+                    if (edit.after) {
+                        after = edit.after->entry;
+                    }
+                    if (edit.action == ResourceAction::Add) {
+                        if (found != catalog.end()) {
+                            throw std::invalid_argument("Added resource conflicts with a structural edit: "
+                                + whole.stage + "/" + Authoring::SelectorText(edit.selector));
+                        }
+                        replacements.push_back(
+                            { edit.selector, {}, inputs.assets.at(edit.file), edit.pcxImport, edit.action, after });
+                        continue;
+                    }
                     if (found == catalog.end()) {
                         throw std::invalid_argument(
                             "Resource edit conflicts with removed structural resource: " + whole.stage);
                     }
                     const auto current = target.Export(edit.selector);
+                    if (edit.action == ResourceAction::Remove) {
+                        if (current != original.Export(edit.selector)) {
+                            throw std::invalid_argument("Conflicting structural resource edits: " + whole.stage + "/"
+                                + Authoring::SelectorText(edit.selector));
+                        }
+                        replacements.push_back({ edit.selector, Sha256Of(current), {}, edit.pcxImport, edit.action });
+                        continue;
+                    }
                     const auto & replacement = inputs.assets.at(edit.file);
                     if (current == replacement) {
                         continue;

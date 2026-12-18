@@ -114,6 +114,7 @@ namespace MGS1PatchOptions
     {
         std::vector<Patch> patches;
         std::vector<std::string> messages;
+        std::map<std::string, std::string> disabledPackages;
     };
     inline std::vector<unsigned char> bytes(const std::filesystem::path & path)
     {
@@ -203,6 +204,9 @@ namespace MGS1PatchOptions
         const Settings & settings)
     {
         Plan plan;
+        if (title == 99 && version == "INTEGRAL" && disk < 2 && !settings.english) {
+            plan.disabledPackages.emplace("integral-english", "[Patches] IntegralEnglish is off");
+        }
         std::vector<std::filesystem::path> files;
         for (const auto & entry : std::filesystem::directory_iterator(root)) {
             if (entry.is_regular_file()) {

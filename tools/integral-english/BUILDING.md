@@ -85,7 +85,17 @@ disabled members need not be selected. English patch ownership is checked;
 grenade addons are alternatives and must not be applied together. Raw builds do
 not emit these collection manifests.
 
-Outputs are `Integral-English-<variant>.zip`, `package/`, `build-report.json`,
+`--format package` (collection builds only) ships each story disc as one
+`integral-english` Ketchup package (`ketchup.json` plus its assets) instead of
+the ten PPFs and `ketchup-legacy.json`. Players then need `[Ketchup] Enabled =
+true`; `[Patches] IntegralEnglish = false` still turns it off. The PPFs are
+still built, under `work/ppf`, and converted with `ketchup_prepare_stage
+--export-package`, which refuses to finish unless the package rebuilds exactly
+the same stages and files. Build the `ketchup_prepare_stage` target first, or
+pass `--ketchup-tool`. The VR disc stays PPF, and `--compare-deployed` is
+refused for package builds.
+
+Outputs are `Integral-English-<variant>.zip` (`-package` is added for package builds), `package/`, `build-report.json`,
 logs, and retained inputs. The generated package README lists the actual PPFs
 and counts; SHA256SUMS covers the packaged files including JSON companions.
 The report records input, source and SDK hashes. Build environment details can

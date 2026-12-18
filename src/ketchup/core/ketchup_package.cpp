@@ -405,7 +405,9 @@ namespace Ketchup::Packages
                     std::span(reinterpret_cast<const unsigned char *>(text.data()), text.size()), path)
                                        .edits;
                 for (const auto & edit : recipeEdits) {
-                    AssetPath(path, JsonText(edit.at("file")));
+                    if (edit.contains("file")) {
+                        AssetPath(path, JsonText(edit.at("file")));
+                    }
                 }
             }
             const auto & scripts = list("scripts", 64);
@@ -834,7 +836,8 @@ namespace Ketchup::Packages
                     throw std::invalid_argument("Resource target conflict: " + where->second + " / " + package.id
                         + " at " + edit.stage + ":" + Authoring::SelectorText(edit.selector));
                 }
-                text(Sha256Of(asset(edit.file)));
+                text(edit.action == Resources::ResourceAction::Remove ? std::string("remove")
+                                                                      : Sha256Of(asset(edit.file)));
             }
             for (const auto & edit : package.bundleResources) {
                 if (!bundleTargets.insert(edit.path).second && package.backend != "arcade-roms") {

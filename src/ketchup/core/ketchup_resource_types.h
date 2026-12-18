@@ -30,4 +30,11 @@ namespace Ketchup::Resources
         PreserveLayout,
         NativeLayout
     };
+
+    enum class ResourceAction
+    {
+        Replace,
+        Add,
+        Remove
+    };
 } // namespace Ketchup::Resources

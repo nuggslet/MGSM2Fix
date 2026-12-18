@@ -49,6 +49,8 @@ struct Ketchup_PatchPlan
 {
     std::vector<Ketchup_FilePatch> patches;
     std::vector<std::string> messages;
+    // Package id -> why a game setting switched it off.
+    std::map<std::string, std::string> disabledPackages;
 };
 
 // One write as it was applied, kept only until the folder has been processed

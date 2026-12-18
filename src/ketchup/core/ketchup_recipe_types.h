@@ -2,6 +2,7 @@
 
 #include "ketchup_resource_types.h"
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -19,6 +20,9 @@ namespace Ketchup::Authoring
         std::filesystem::path file;
         bool png;
         Resources::PcxImport pcxImport = Resources::PcxImport::PreserveLayout;
+        // Add/Remove apply only to DAR members; an added member goes after `after`, or at the end of its DAR.
+        Resources::ResourceAction action = Resources::ResourceAction::Replace;
+        std::optional<Resources::DarSelector> after;
     };
 
     struct WholeStageEdit

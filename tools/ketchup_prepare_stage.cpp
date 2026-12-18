@@ -8,6 +8,7 @@
 #include "ketchup_recipe.h"
 #include "ketchup_package.h"
 #include "ketchup_legacy.h"
+#include "ketchup_package_export.h"
 
 #include <fstream>
 #include <charconv>
@@ -78,6 +79,7 @@ int wmain(int argc, wchar_t **argv)
             "       [--packages DIRECTORY] (use '-' as STAGE and --inventory; offline package verification/export)\n"
             "       [--legacy MOD.xdelta --legacy MOD.ppf ...] (may combine with --packages; Integral story discs)\n"
             "       [--legacy-group ID] (subsequent PPFs form one ordered mod; '-' resets)\n"
+            "       [--export-package DIRECTORY] (with --legacy only; writes and re-verifies an equivalent ketchup.json)\n"
             "Use '-' as OUTPUT for --list-dar; --export-resource writes raw bytes; --export-png writes an indexed PNG.\n"
             "Select only one operation; without one, prepare a strict unchanged-stage relocation.\n"
             "Import/export require --dar-entry; import also requires the effective resource hash.\n"
@@ -97,6 +99,7 @@ int wmain(int argc, wchar_t **argv)
         std::optional<std::filesystem::path> resource;
         std::optional<std::filesystem::path> recipePath;
         std::optional<std::filesystem::path> packageRoot;
+        std::optional<std::filesystem::path> exportRoot;
         std::vector<Legacy::Input> legacy;
         std::vector<Legacy::Selection> legacySelected;
         std::string legacyGroup;
@@ -158,6 +161,7 @@ int wmain(int argc, wchar_t **argv)
             else if (option == L"--replacement" && !replacement) replacement = argv[i];
             else if (option == L"--recipe" && !recipePath) recipePath = argv[i];
             else if (option == L"--packages" && !packageRoot) packageRoot = argv[i];
+            else if (option == L"--export-package" && !exportRoot) exportRoot = argv[i];
             else if (option == L"--legacy-group")
             {
                 legacyGroup = Ascii(argv[i]);
@@ -214,6 +218,8 @@ int wmain(int argc, wchar_t **argv)
             throw std::invalid_argument("Only --recipe/--packages/--legacy use '-' as their STAGE");
         if ((packageRoot || !legacy.empty()) && !inventory)
             throw std::invalid_argument("Offline package/legacy builds require one complete --inventory baseline");
+        if (exportRoot && (legacySelected.empty() || packageRoot))
+            throw std::invalid_argument("--export-package requires --legacy without --packages");
         std::optional<Authoring::BuildRecipe> recipe;
         if (recipePath)
         {
@@ -241,13 +247,46 @@ int wmain(int argc, wchar_t **argv)
             const auto inputs = Legacy::Infer(legacy, image->SectorCount(), read, inventoryBytes, key, packages);
             const auto prepared = Packages::Compile(inputs, image->SectorCount(), read, inventoryBytes, source.BlockCheck());
             Packages::Verify(prepared, image->SectorCount(), read, inventoryBytes, source.BlockCheck());
-            WriteNewFile(argv[4], EncodePpf3(prepared.plan, source.BlockCheck()), [](DWORD error) {
+            const auto output = EncodePpf3(prepared.plan, source.BlockCheck());
+            if (exportRoot)
+            {
+                std::set<std::string> groups;
+                for (const auto &input : legacy) groups.insert(input.group);
+                if (groups.size() != 1 || groups.begin()->empty())
+                    throw std::invalid_argument("--export-package requires every legacy input in one --legacy-group");
+                const auto profile = std::find_if(MGS1Discs.begin(), MGS1Discs.end(),
+                    [&](const auto &entry) { return image->Sha256() == entry.hash; });
+                KetchupExport::ExportPackage(*exportRoot, {*groups.begin(), *groups.begin(),
+                    "Exported from " + std::to_string(legacy.size()) + " legacy patches.", std::string(profile->game),
+                    image->Sha256(), Sha256Of(inventoryBytes)}, inputs, source);
+                const auto manifest = *exportRoot / "ketchup.json";
+                const auto exported = Packages::Load({Packages::Parse(Packages::ReadBytes(manifest), manifest)},
+                    {"psx-disc", profile->game, image->Sha256(), Sha256Of(inventoryBytes)},
+                    [](const auto &path) { return Packages::ReadBytes(path); });
+                const auto again = Packages::Compile(exported, image->SectorCount(), read, inventoryBytes, source.BlockCheck());
+                Packages::Verify(again, image->SectorCount(), read, inventoryBytes, source.BlockCheck());
+                if (again.stages != prepared.stages || again.files != prepared.files)
+                {
+                    for (const auto &[stage, digest] : prepared.stages)
+                        if (!again.stages.contains(stage) || again.stages.at(stage) != digest)
+                            std::cerr << "Stage differs: " << stage << '\n';
+                    throw std::runtime_error("Exported package does not reproduce the legacy stages/files");
+                }
+                std::cout << "Exported package " << exported.packages.front().resources.size() << " resources, "
+                    << exported.packages.front().files.size() << " files; "
+                    << (EncodePpf3(again.plan, source.BlockCheck()) == output ? "PPF output identical"
+                                                                              : "PPF output differs (same stages/files)")
+                    << '\n';
+            }
+            WriteNewFile(argv[4], output, [](DWORD error) {
                 std::cerr << "Could not remove incomplete legacy output, error " << error << '\n';
             });
             std::cout << "Verified source " << image->Sha256() << "\nLegacy import key " << key
                 << "\nLegacy inputs: " << legacy.size() << ", packages: " << packages.packages.size()
                 << ", inferred resources: " << inputs.packages.front().resources.size()
-                << ", rebuilt stages: " << prepared.stages.size() << ", patched ISO files: " << prepared.files.size()
+                << ", whole stages: " << inputs.packages.front().wholeStages.size();
+            for (const auto &whole : inputs.packages.front().wholeStages) std::cout << ' ' << whole.stage;
+            std::cout << ", rebuilt stages: " << prepared.stages.size() << ", patched ISO files: " << prepared.files.size()
                 << "\nAll logical output read-back verified; offline PPF export only. Runtime caches the native plan.\n";
             return 0;
         }

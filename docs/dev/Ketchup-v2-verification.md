@@ -1540,7 +1540,7 @@ assets still need their own gameplay checks.
 
 ### Multi-asset build recipes
 
-`--recipe` builds multiple PCX/PNG/KMD or fixed-size binary edits against **one immutable effective
+`--recipe` builds multiple PCX/PNG/KMD or binary edits, additions and removals against **one immutable effective
 baseline** and emits one relocation PPF3. It supports multiple entries in
 one DAR, multiple DARs in a stage and multiple stages in the same disc.
 Existing single-resource commands remain available.
@@ -1608,9 +1608,17 @@ Schema and build behavior:
   Different selector spellings such as `1:e625.p` and `01:E625.0070`
   identify the same target and cannot appear together. Stage names must
   match the source catalog; editable entries support native PCX `p`, KMD `k`
-  and fixed-size binary `g`/`r`/`b`.
+  and binary `g`/`r`/`b`.
+- An edit's optional `action` is `replace` (the default), `add` or `remove`,
+  and applies only to DAR members, not cached resources or standalone tags.
+  `add` takes `file` and `format` but no `expect_sha256`, the key must not
+  exist yet, and an added `p` requires `pcx-native`. Its optional `after`
+  names the member it follows in the same DAR tag, which may itself be an
+  addition; without `after` the member is appended. A member cannot be added
+  before a DAR's first entry. `remove` takes only `stage`, `entry`,
+  `expect_sha256` and `action`. Removing every member of a DAR rejects.
 - `format` is explicitly `png`, `pcx` or opt-in `pcx-native` for `.p`, `kmd` for raw `.k`,
-  and `raw` for fixed-size `.g`/`.r`/`.b`,
+  and `raw` for `.g`/`.r`/`.b`,
   independent of the filename suffix. Ordinary PCX/PNG imports retain their native geometry
   and VRAM/CLUT restrictions. Models retain object/bone counts and each object's
   parent/extension hierarchy; all model tables must satisfy the native
@@ -2542,10 +2550,10 @@ immutable, SHA-256-verified original track.
   native TOC and uses the existing verified stage allocator. Non-stage files
   must retain their original size. New files/stages, resource insertion,
   removal, reordering, changed tag identities and unsupported blocks reject.
-- Supported resource edits are PCX, KMD and existing fixed-size `g/r/b`
+- Supported resource edits are PCX, KMD and existing `g/r/b`
   binaries. PCX imports preserve layout where possible and otherwise use the
-  existing bounded native-layout validation. KMD hierarchy checks and fixed
-  binary length checks are not bypassed.
+  existing bounded native-layout validation. KMD hierarchy checks are not
+  bypassed.
 - Packed DAR records are word-padded and unaligned KMD tables are repacked
   without changing any table bytes or non-offset header data. KMD repair
   requires nonoverlapping tables, zero unowned gaps/trailers and no model
@@ -3174,15 +3182,14 @@ merged; two packages claiming the same resource are rejected explicitly,
 even if their proposed edits happen to be identical. This version does not
 silently implement last-package-wins resource overrides.
 
-#### Fixed-size binary stage resources
+#### Binary stage resources
 
 PSX recipes and package `resources` accept `format: "raw"` for resource types
 `g`, `r` and `b`. These are byte-preserving imports, not text decoding or image
-conversion. The replacement must have exactly the existing nonzero byte length,
-and its complete effective source must match `expect_sha256`.
+conversion. The replacement may grow or shrink but must not be empty, and its
+complete effective source must match `expect_sha256`.
 Raw imports cannot bypass PCX/KMD validation or opt into `pcx-native`.
-Unsupported types, empty data, resizing, wrong keys and duplicate ownership
-are rejected.
+Unsupported types, empty data, wrong keys and duplicate ownership are rejected.
 
 The same `TAG:HHHH.TYPE` selector addresses a DAR member, an individual cached
 resource or a standalone `s/b` binary tag. For `s/b`, `TAG` is the stage tag
@@ -3191,8 +3198,9 @@ Cache boundaries and other standalone/streamed tag types remain noneditable.
 Standalone binary replacement preserves its tag metadata and all sector
 alignment padding, including nonzero unowned bytes. Stage rebuilding still
 merges every selected resource edit once and allocates the combined stage batch
-atomically. This adds neither arbitrary stream rewriting nor binary-resource
-growth support.
+atomically. A resized standalone binary is rewritten with zero alignment
+padding; only a same-size replacement preserves the original padding bytes.
+This does not add arbitrary stream rewriting.
 
 #### Fixed-size named ISO-file actions
 

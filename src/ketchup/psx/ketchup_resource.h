@@ -4,6 +4,7 @@
 #include "ketchup_sha256.h"
 #include "ketchup_resource_types.h"
 
+#include <algorithm>
 #include <optional>
 #include <map>
 #include <compare>
@@ -207,21 +208,27 @@ namespace Ketchup::Resources
         return { width, height, eight, dataEnd };
     }
 
+    inline void CheckNativePcx(std::span<const unsigned char> pcx)
+    {
+        const auto incoming = InspectPcx(pcx);
+        const auto words = incoming.width / (incoming.eightBit ? 2 : 4);
+        const auto colors = Read(pcx, 86, 2);
+        if (!words || words > 1024 || incoming.height > 512 || Read(pcx, 78, 2) >= 1024 || Read(pcx, 80, 2) >= 512
+            || Read(pcx, 82, 2) >= 1024 || Read(pcx, 82, 2) % 16 || Read(pcx, 84, 2) >= 512 || !colors
+            || colors > (incoming.eightBit ? 256u : 16u)) {
+            throw std::invalid_argument("Native PCX layout exceeds PSX VRAM/CLUT transfer limits");
+        }
+    }
+
     inline void CheckPcxReplacement(std::span<const unsigned char> before, std::span<const unsigned char> replacement,
         PcxImport policy = PcxImport::PreserveLayout)
     {
         const auto original = InspectPcx(before);
-        const auto incoming = InspectPcx(replacement);
         if (policy == PcxImport::NativeLayout) {
-            const auto words = incoming.width / (incoming.eightBit ? 2 : 4);
-            const auto colors = Read(replacement, 86, 2);
-            if (!words || words > 1024 || incoming.height > 512 || Read(replacement, 78, 2) >= 1024
-                || Read(replacement, 80, 2) >= 512 || Read(replacement, 82, 2) >= 1024 || Read(replacement, 82, 2) % 16
-                || Read(replacement, 84, 2) >= 512 || !colors || colors > (incoming.eightBit ? 256u : 16u)) {
-                throw std::invalid_argument("Native PCX layout exceeds PSX VRAM/CLUT transfer limits");
-            }
+            CheckNativePcx(replacement);
             return;
         }
+        InspectPcx(replacement);
         if (policy != PcxImport::PreserveLayout) {
             throw std::invalid_argument("Unknown PCX import policy");
         }
@@ -416,6 +423,8 @@ namespace Ketchup::Resources
         std::string expectedSha256;
         std::span<const unsigned char> bytes;
         PcxImport pcxImport = PcxImport::PreserveLayout;
+        ResourceAction action = ResourceAction::Replace;
+        std::optional<ResourceKey> after;
     };
 
     inline void CheckKmdReplacement(std::span<const unsigned char> before, std::span<const unsigned char> replacement)
@@ -449,11 +458,36 @@ namespace Ketchup::Resources
             if (policy != PcxImport::PreserveLayout) {
                 throw std::invalid_argument("Native PCX import policy cannot be used for binary resources");
             }
-            if (before.empty() || replacement.size() != before.size()) {
-                throw std::invalid_argument("Binary g/r/b resources must preserve their nonzero size");
+            if (before.empty() || replacement.empty()) {
+                throw std::invalid_argument("Binary g/r/b resources must be nonempty");
             }
         } else {
-            throw std::invalid_argument("Only PCX p, KMD k and fixed-size binary g/r/b resources can be replaced");
+            throw std::invalid_argument("Only PCX p, KMD k and binary g/r/b resources can be replaced");
+        }
+    }
+
+    // A member with no original to preserve: PCX must carry a native layout, KMD must be self-consistent.
+    inline void CheckNewResource(ResourceKey key, std::span<const unsigned char> bytes, PcxImport policy)
+    {
+        if (key.extension == 'p') {
+            if (policy != PcxImport::NativeLayout) {
+                throw std::invalid_argument("Added PCX resources must use the pcx-native format");
+            }
+            CheckNativePcx(bytes);
+        } else if (key.extension == 'k') {
+            if (policy != PcxImport::PreserveLayout) {
+                throw std::invalid_argument("Native PCX import policy cannot be used for KMD resources");
+            }
+            const auto count = KmdObjectCount(bytes, bytes.size());
+            for (size_t i = 0; i < count; ++i) {
+                RequireAlignedKmdObject(bytes.subspan(32 + i * 88, 88), bytes.size(), 32 + count * 88);
+            }
+        } else if (IsFixedBinary(key)) {
+            if (policy != PcxImport::PreserveLayout || bytes.empty()) {
+                throw std::invalid_argument("Added binary g/r/b resources must be nonempty raw data");
+            }
+        } else {
+            throw std::invalid_argument("Only PCX p, KMD k and binary g/r/b resources can be added");
         }
     }
 
@@ -470,41 +504,93 @@ namespace Ketchup::Resources
             }
         }
         const auto entries = ParseDar(dar);
-        std::set<ResourceKey> found;
-        uint64_t size = dar.size();
+        std::set<ResourceKey> present, duplicated;
         for (const auto & entry : entries) {
-            if (const auto match = selected.find(entry.key); match != selected.end()) {
-                if (!found.insert(entry.key).second) {
-                    throw std::invalid_argument("Ambiguous duplicate DAR resource key");
-                }
-                const auto & replacement = *match->second;
-                const auto before = dar.subspan(entry.header + 8, entry.size);
-                CheckResourceSha256(before, replacement.expectedSha256);
-                CheckReplacement(entry.key, before, replacement.bytes, replacement.pcxImport);
-                size = size - entry.size + replacement.bytes.size() + (4 - replacement.bytes.size() % 4) % 4;
+            if (!present.insert(entry.key).second) {
+                duplicated.insert(entry.key);
             }
         }
-        if (found.size() != selected.size()) {
-            throw std::invalid_argument("DAR resource key is absent");
+        struct Member
+        {
+            ResourceKey key;
+            const DarEntry *entry;
+            std::span<const unsigned char> bytes;
+        };
+        std::vector<Member> members;
+        std::vector<const DarReplacement *> pending;
+        for (const auto & replacement : replacements) {
+            if (duplicated.contains(replacement.key)
+                || (replacement.after && duplicated.contains(*replacement.after))) {
+                throw std::invalid_argument("Ambiguous duplicate DAR resource key");
+            }
+            if (replacement.action == ResourceAction::Add) {
+                if (present.contains(replacement.key)) {
+                    throw std::invalid_argument("Added DAR resource key is already present");
+                }
+                CheckNewResource(replacement.key, replacement.bytes, replacement.pcxImport);
+                pending.push_back(&replacement);
+            } else if (!present.contains(replacement.key)) {
+                throw std::invalid_argument("DAR resource key is absent");
+            }
+        }
+        uint64_t size = 0;
+        for (const auto & entry : entries) {
+            auto bytes = dar.subspan(entry.header + 8, entry.size);
+            if (const auto match = selected.find(entry.key); match != selected.end()) {
+                const auto & replacement = *match->second;
+                CheckResourceSha256(bytes, replacement.expectedSha256);
+                if (replacement.action == ResourceAction::Remove) {
+                    continue;
+                }
+                CheckReplacement(entry.key, bytes, replacement.bytes, replacement.pcxImport);
+                bytes = replacement.bytes;
+            }
+            members.push_back({ entry.key, &entry, bytes });
+        }
+        // Anchors may name members added by the same batch, so place additions until none resolve.
+        while (!pending.empty()) {
+            const auto remaining = pending.size();
+            std::erase_if(pending, [&](const DarReplacement * add) {
+                auto at = members.end();
+                if (add->after) {
+                    at = std::find_if(
+                        members.begin(), members.end(), [&](const Member & member) { return member.key == *add->after; });
+                    if (at == members.end()) {
+                        return false;
+                    }
+                    ++at;
+                }
+                members.insert(at, { add->key, nullptr, add->bytes });
+                return true;
+            });
+            if (pending.size() == remaining) {
+                throw std::invalid_argument("Added DAR resource anchor is absent");
+            }
+        }
+        if (members.empty()) {
+            throw std::invalid_argument("A DAR must keep at least one resource");
+        }
+        for (const auto & member : members) {
+            size += 8 + member.bytes.size() + (4 - member.bytes.size() % 4) % 4;
         }
         if (size > 0x7FFF * PayloadSize) {
             throw std::out_of_range("Replacement DAR exceeds the stage sector limit");
         }
         std::vector<unsigned char> output;
         output.reserve(static_cast<size_t>(size));
-        for (const auto & entry : entries) {
+        for (const auto & member : members) {
             const auto header = output.size();
-            output.insert(output.end(), dar.begin() + entry.header, dar.begin() + entry.header + 8);
-            if (const auto match = selected.find(entry.key); match != selected.end()) {
-                const auto replacement = match->second->bytes;
-                const auto count = replacement.size() + (4 - replacement.size() % 4) % 4;
-                Put(output, header + 4, static_cast<uint32_t>(count));
-                output.insert(output.end(), replacement.begin(), replacement.end());
-                output.resize(header + 8 + count);
+            const auto count = member.bytes.size() + (4 - member.bytes.size() % 4) % 4;
+            if (member.entry) {
+                output.insert(output.end(), dar.begin() + member.entry->header, dar.begin() + member.entry->header + 8);
             } else {
-                output.insert(
-                    output.end(), dar.begin() + entry.header + 8, dar.begin() + entry.header + 8 + entry.size);
+                output.resize(header + 8);
+                Put(output, header, member.key.id, 2);
+                Put(output, header + 2, member.key.extension, 2);
             }
+            Put(output, header + 4, static_cast<uint32_t>(count));
+            output.insert(output.end(), member.bytes.begin(), member.bytes.end());
+            output.resize(header + 8 + count);
         }
         return output;
     }
@@ -595,6 +681,8 @@ namespace Ketchup::Resources
         std::string expectedSha256;
         std::span<const unsigned char> bytes;
         PcxImport pcxImport = PcxImport::PreserveLayout;
+        ResourceAction action = ResourceAction::Replace;
+        std::optional<ResourceKey> after;
     };
 
     class StageResources
@@ -689,11 +777,15 @@ namespace Ketchup::Resources
             std::map<size_t, std::vector<DarReplacement>> groups;
             for (const auto & replacement : replacements) {
                 groups[replacement.selector.tag].push_back({ replacement.selector.entry, replacement.expectedSha256,
-                    replacement.bytes, replacement.pcxImport });
+                    replacement.bytes, replacement.pcxImport, replacement.action, replacement.after });
             }
             std::map<size_t, std::vector<unsigned char>> changed;
             for (const auto & [index, requests] : groups) {
                 if (IsDirect(index)) {
+                    if (std::any_of(requests.begin(), requests.end(),
+                            [](const auto & request) { return request.action != ResourceAction::Replace; })) {
+                        throw std::invalid_argument("Cached and sb binary resources can only be replaced");
+                    }
                     if (requests.size() != 1 || DirectKey(index) != requests.front().key) {
                         throw std::invalid_argument("Direct resource requires one matching key per tag");
                     }
@@ -772,7 +864,7 @@ namespace Ketchup::Resources
                 }
                 if (const auto updated = changed.find(i); updated != changed.end()) {
                     Put(output, 4 + i * 8 + 4, static_cast<uint32_t>(updated->second.size()));
-                    if (tag.mode == 's' && tag.extension == 'b') {
+                    if (tag.mode == 's' && tag.extension == 'b' && updated->second.size() == tag.size) {
                         const auto start = output.size();
                         append(std::span(bytes).subspan(tag.offset, Padded(tag.size)));
                         std::copy(updated->second.begin(), updated->second.end(), output.begin() + start);

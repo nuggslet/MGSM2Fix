@@ -88,7 +88,25 @@ namespace Ketchup::Authoring
         }
         const auto directory = std::filesystem::absolute(path).parent_path();
         for (const auto & edit : json.at("edits")) {
-            JsonFields(edit, { "stage", "entry", "expect_sha256", "file", "format" });
+            using Resources::ResourceAction;
+            auto action = ResourceAction::Replace;
+            if (edit.is_object() && edit.contains("action")) {
+                const auto name = JsonText(edit.at("action"));
+                if (name == "add") {
+                    action = ResourceAction::Add;
+                } else if (name == "remove") {
+                    action = ResourceAction::Remove;
+                } else if (name != "replace") {
+                    throw std::invalid_argument("Recipe edit action must be replace, add or remove");
+                }
+            }
+            if (action == ResourceAction::Add) {
+                JsonFields(edit, { "stage", "entry", "file", "format", "action" }, { "after" }, "edits[]");
+            } else if (action == ResourceAction::Remove) {
+                JsonFields(edit, { "stage", "entry", "expect_sha256", "action" }, {}, "edits[]");
+            } else {
+                JsonFields(edit, { "stage", "entry", "expect_sha256", "file", "format" }, { "action" }, "edits[]");
+            }
             auto stage = JsonText(edit.at("stage"));
             if (stage.size() > 8 || stage == "-"
                 || std::any_of(stage.begin(), stage.end(), [](unsigned char c) { return c < 33 || c > 126; })) {
@@ -97,23 +115,41 @@ namespace Ketchup::Authoring
             const auto selector = ParseSelector(JsonText(edit.at("entry")));
             if (selector.entry.extension != 'p' && selector.entry.extension != 'k'
                 && !Resources::IsFixedBinary(selector.entry)) {
-                throw std::invalid_argument("Recipe edits support PCX p, KMD k and fixed-size binary g/r/b resources");
+                throw std::invalid_argument("Recipe edits support PCX p, KMD k and binary g/r/b resources");
             }
-            const auto fileText = JsonText(edit.at("file"));
-            const std::filesystem::path relative(std::u8string(fileText.begin(), fileText.end()));
-            if (relative.has_root_path()) {
-                throw std::invalid_argument("Recipe asset paths must be relative to the recipe");
+            RecipeEdit parsed { std::move(stage), selector };
+            parsed.action = action;
+            if (action != ResourceAction::Add) {
+                parsed.expectedSha256 = NormalizeSha256(JsonText(edit.at("expect_sha256")));
             }
-            const auto format = JsonText(edit.at("format"));
-            if ((selector.entry.extension == 'k' && format != "kmd")
-                || (selector.entry.extension == 'p' && format != "png" && format != "pcx" && format != "pcx-native")
-                || (Resources::IsFixedBinary(selector.entry) && format != "raw")) {
-                throw std::invalid_argument(
-                    "Recipe format must match its resource: png/pcx/pcx-native for p, kmd for k, raw for g/r/b");
+            if (action != ResourceAction::Remove) {
+                const auto fileText = JsonText(edit.at("file"));
+                const std::filesystem::path relative(std::u8string(fileText.begin(), fileText.end()));
+                if (relative.has_root_path()) {
+                    throw std::invalid_argument("Recipe asset paths must be relative to the recipe");
+                }
+                const auto format = JsonText(edit.at("format"));
+                if ((selector.entry.extension == 'k' && format != "kmd")
+                    || (selector.entry.extension == 'p' && format != "png" && format != "pcx" && format != "pcx-native")
+                    || (Resources::IsFixedBinary(selector.entry) && format != "raw")) {
+                    throw std::invalid_argument(
+                        "Recipe format must match its resource: png/pcx/pcx-native for p, kmd for k, raw for g/r/b");
+                }
+                if (action == ResourceAction::Add && selector.entry.extension == 'p' && format != "pcx-native") {
+                    throw std::invalid_argument("Added PCX resources must use the pcx-native format");
+                }
+                parsed.file = (directory / relative).lexically_normal();
+                parsed.png = format == "png";
+                parsed.pcxImport =
+                    format == "pcx-native" ? Resources::PcxImport::NativeLayout : Resources::PcxImport::PreserveLayout;
             }
-            recipe.edits.push_back({ std::move(stage), selector, NormalizeSha256(JsonText(edit.at("expect_sha256"))),
-                (directory / relative).lexically_normal(), format == "png",
-                format == "pcx-native" ? Resources::PcxImport::NativeLayout : Resources::PcxImport::PreserveLayout });
+            if (edit.contains("after")) {
+                parsed.after = ParseSelector(JsonText(edit.at("after")));
+                if (parsed.after->tag != selector.tag || parsed.after->entry == selector.entry) {
+                    throw std::invalid_argument("Recipe add anchors must name another resource in the same DAR tag");
+                }
+            }
+            recipe.edits.push_back(std::move(parsed));
         }
         std::sort(recipe.edits.begin(), recipe.edits.end(), [](const auto & a, const auto & b) {
             return std::tie(a.stage, a.selector) < std::tie(b.stage, b.selector);

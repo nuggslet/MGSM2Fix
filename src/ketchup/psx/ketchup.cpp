@@ -524,9 +524,6 @@ bool SQKetchup<Q>::ProcessDisk(
         if (root.exists() && root.is_directory()) {
             packages = Ketchup::Packages::Discover(root.path());
         }
-        if (!packages.empty() && !UseNative) {
-            throw std::runtime_error("Enabled packages require [Ketchup] Enabled and the supported x64 backend");
-        }
     }
     catch (const nlohmann::json::exception & error) {
         rejectSelection(error.what());
@@ -548,6 +545,28 @@ bool SQKetchup<Q>::ProcessDisk(
     std::erase_if(plan.patches, [](const auto & patch) { return patch.path.filename() == L"ketchup-legacy.json"; });
     for (const auto & message : plan.messages) {
         spdlog::info("[SQ] [Ketchup] {}", message);
+    }
+    // Game settings can switch off a package; anything requiring it goes too.
+    for (bool removed = true; removed;) {
+        removed = false;
+        std::erase_if(packages, [&](const auto & package) {
+            if (const auto setting = plan.disabledPackages.find(package.id); setting != plan.disabledPackages.end()) {
+                spdlog::info("[Ketchup] Skipping mod {}: {}.", package.id, setting->second);
+                return removed = true;
+            }
+            for (const auto & dependency : package.dependencies) {
+                if (plan.disabledPackages.contains(dependency)) {
+                    spdlog::info("[Ketchup] Skipping mod {}: it requires {}.", package.id, dependency);
+                    plan.disabledPackages.emplace(package.id, "it requires " + dependency);
+                    return removed = true;
+                }
+            }
+            return false;
+        });
+    }
+    if (!packages.empty() && !UseNative) {
+        rejectSelection("Enabled packages require [Ketchup] Enabled and the supported x64 backend");
+        return false;
     }
     const auto extension = [](const std::filesystem::path & path) {
         auto value = path.extension().wstring();

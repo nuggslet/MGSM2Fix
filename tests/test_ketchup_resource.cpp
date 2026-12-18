@@ -219,10 +219,16 @@ static void TestFixedBinary()
         assets.push_back(std::move(after));
         replacements.push_back({selector, Sha256Of(before), assets.back()});
         Reject([&] { source.Replace(selector, std::string(64, '0'), before); });
-        auto grown = before; grown.push_back(0);
-        Reject([&] { source.Replace(selector, Sha256Of(before), grown); });
+        auto grown = before; grown.insert(grown.end(), 5, 0x77);
         auto shorted = before; shorted.pop_back();
-        Reject([&] { source.Replace(selector, Sha256Of(before), shorted); });
+        for (const auto &resized : {grown, shorted})
+        {
+            const auto read = StageResources(source.Replace(selector, Sha256Of(before), resized)).Export(selector);
+            Require(read.size() >= resized.size() && read.size() - resized.size() < 4
+                && std::equal(resized.begin(), resized.end(), read.begin())
+                && std::all_of(read.begin() + resized.size(), read.end(), [](auto byte) { return byte == 0; }),
+                "Resized binary resource read-back differs");
+        }
         Reject([&] { source.Replace(selector, Sha256Of(before), {}); });
         Reject([&] { source.Replace(selector, Sha256Of(before), before, PcxImport::NativeLayout); });
     }
@@ -252,6 +258,74 @@ static void TestFixedBinary()
     replacements.push_back(replacements.front());
     Reject([&] { source.ReplaceMany(replacements); });
     Require(source.Export(stream) == StageResources(original).Export(stream), "Binary import mutated its source");
+}
+
+static void TestStructuralDar()
+{
+    const auto original = Fixture();
+    const StageResources source(original);
+    std::vector<ResourceInfo> dar;
+    for (const auto &entry : source.Catalog())
+        if (entry.selector.tag == 1) dar.push_back(entry);
+    Require(dar.size() >= 2, "Fixture DAR needs two members");
+    const auto keys = [](const StageResources &stage) {
+        std::vector<ResourceKey> result;
+        for (const auto &entry : stage.Catalog())
+            if (entry.selector.tag == 1) result.push_back(entry.selector.entry);
+        return result;
+    };
+    const ResourceKey first {0x4321, 'r'}, second {0x4322, 'g'}, tail {0x4323, 'b'};
+    const std::vector<unsigned char> payload {1, 2, 3, 4, 5, 6}, other {7, 8, 9, 10};
+    const auto removed = dar.front().selector;
+    // The chained anchor names a member added in the same batch, listed before its own anchor.
+    const std::array edits {
+        ResourceReplacement {{1, second}, {}, other, PcxImport::PreserveLayout, ResourceAction::Add, first},
+        ResourceReplacement {{1, tail}, {}, payload, PcxImport::PreserveLayout, ResourceAction::Add},
+        ResourceReplacement {removed, dar.front().sha256, {}, PcxImport::PreserveLayout, ResourceAction::Remove},
+        ResourceReplacement {{1, first}, {}, payload, PcxImport::PreserveLayout, ResourceAction::Add,
+            dar[1].selector.entry},
+    };
+    const StageResources rebuilt(source.ReplaceMany(edits));
+    auto expected = keys(source);
+    expected.erase(expected.begin());
+    expected.insert(expected.begin() + 1, {first, second});
+    expected.push_back(tail);
+    Require(keys(rebuilt) == expected, "DAR additions/removal landed in the wrong order");
+    auto padded = payload; padded.resize(8);
+    Require(rebuilt.Export({1, first}) == padded && rebuilt.Export({1, second}) == other
+        && rebuilt.Export(dar[1].selector) == source.Export(dar[1].selector),
+        "DAR structural edit changed member bytes");
+    for (size_t i = 0; i < source.Tags().size(); ++i)
+        if (i != 1)
+            for (const auto &entry : source.Catalog())
+                if (entry.selector.tag == i)
+                    Require(rebuilt.Export(entry.selector) == source.Export(entry.selector),
+                        "DAR structural edit changed another tag");
+    const auto add = [&](ResourceKey key, std::optional<ResourceKey> after = {},
+                         std::span<const unsigned char> bytes = {}) {
+        const ResourceReplacement edit {{1, key}, {}, bytes.empty() ? std::span<const unsigned char>(payload) : bytes,
+            PcxImport::PreserveLayout, ResourceAction::Add, after};
+        return source.ReplaceMany(std::span(&edit, 1));
+    };
+    Reject([&] { add(dar[1].selector.entry); });
+    Reject([&] { add(first, tail); });
+    Reject([&] { add({0x4324, 'p'}, {}, Cover()); });
+    Reject([&] { add({0x4325, 'w'}); });
+    const auto remove = [&](DarSelector selector, std::string sha256) {
+        const ResourceReplacement edit {selector, std::move(sha256), {}, PcxImport::PreserveLayout,
+            ResourceAction::Remove};
+        return source.ReplaceMany(std::span(&edit, 1));
+    };
+    Reject([&] { remove(removed, std::string(64, '0')); });
+    Reject([&] { remove({1, first}, dar.front().sha256); });
+    const auto stream = source.Catalog().front();
+    Require(stream.selector.tag != 1, "Fixture first resource should be outside the DAR");
+    Reject([&] { remove(stream.selector, stream.sha256); });
+    std::vector<ResourceReplacement> everything;
+    for (const auto &entry : dar)
+        everything.push_back({entry.selector, entry.sha256, {}, PcxImport::PreserveLayout, ResourceAction::Remove});
+    Reject([&] { source.ReplaceMany(everything); });
+    Require(StageResources(original).Catalog().size() == source.Catalog().size(), "Structural edit mutated its source");
 }
 
 static void TestNativePcxLimits()
@@ -410,6 +484,7 @@ int wmain(int argc, wchar_t **argv)
         TestMultipleArchives();
         TestModelsAndCache();
         TestFixedBinary();
+        TestStructuralDar();
         TestNativePcxLimits();
         TestPcx();
         TestLayoutRejections();

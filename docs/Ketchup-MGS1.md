@@ -58,7 +58,14 @@ allocated together. The PPF is written only after every rebuilt stage reads
 back correctly, so a failed edit never produces a partial build, and the order
 of edits does not matter. See the
 [recipe workflow](dev/Ketchup-v2-verification.md#multi-asset-build-recipes)
-for the schema and limits.
+for the schema and limits. Recipes and package `resources` can also add or
+remove DAR members with `"action": "add"` or `"remove"`, and binary
+`g`/`r`/`b` replacements may change size.
+
+`--export-package DIRECTORY` converts an ordered `--legacy-group` of PPFs
+into a `ketchup.json` package of individual resource and file edits. The
+package is reloaded and must rebuild exactly the same stages and files as the
+PPFs before the command succeeds.
 
 For mod development, `[Ketchup] InventoryDirectory` saves a snapshot of the
 active native disc descriptors plus Ketchup's final overlay. The command
@@ -134,7 +141,9 @@ See the [legacy import details](dev/Ketchup-v2-verification.md#legacy-xdelta-and
 Mods are applied in the order **official patches → built-in fixes → user mods**.
 Ordered PPF families are identified by `ketchup-legacy.json` manifests, not
 file names; older English translation bundles need matching manifests beside
-their PPFs when upgrading. Official RAM patches are folded into the same
+their PPFs when upgrading. A package with the ID `integral-english` is
+also skipped when `[Patches] IntegralEnglish = false`, together with any
+package that requires it. Official RAM patches are folded into the same
 baseline, and the combined boot RAM writes are reapplied whenever the game
 resets its RAM. Unknown RAM ranges or mismatched allocations reject the mod;
 MIPS code is not relocated. Restart the game after changing mods or patch

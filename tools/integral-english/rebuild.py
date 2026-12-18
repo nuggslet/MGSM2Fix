@@ -4,7 +4,7 @@ Nine families: the eight of 2026-09-04 plus en_abst (the MISSION LOG, added
 2026-09-05), whose overlay abst.bin is compiled alongside option.bin and
 preope.bin.
 
-Usage: py rebuild.py --output D:/mgsbuild/repro1 [--compare-deployed]
+Usage: py rebuild.py --output D:/mgsbuild/repro1 [--compare-deployed] [--format ppf|package]
 Requires the local decomp Git repository, PSYQ SDK, and installed collection.
 The output directory must not exist. It retains inputs, logs and build hashes.
 """
@@ -40,6 +40,11 @@ VR_EXE_HASHES = {
     'vrint.exe': 'c370f8e41ec8fb78238bfe2ddbfc25a6d37ec8f0972c86ebfde075ecd4ee8dca',
     'vrus.exe': '8e8e59a97b5cc7cec137dd782fdeaa09097de1e53b1801c5617aa9132a2fb814',
 }
+# Sector counts and track hashes of the story discs inside dlc_japan.bin, as
+# ketchup_prepare_stage selects them for --format package.
+INTEGRAL_TRACKS = ((305981, 'df9a0a66d54dd52434e4880a7ea376642f2ec43afd7049ba100514fb9dc94bea'),
+                   (317087, '81165d05a12222908d22db47d084a3244ecff5578f2e5884ff26340d5ac23a63'))
+PACKAGE_ID = 'integral-english'
 BASE = '7964de7'
 EXE_HASHES = {
     'int1.exe': '4b8252b65953a02021486406cfcdca1c7670d1d1a8f3cf6e750ef6e360dc3a2f',
@@ -150,6 +155,61 @@ def write_legacy_manifest(folder, paths, group):
         json.dumps(manifest, indent=2)+'\n', encoding='utf-8')
 
 
+def find_ketchup_tool():
+    """The newest ketchup_prepare_stage.exe in this checkout's build output."""
+    found = sorted((TOOLS.parent.parent/'x64').rglob('ketchup_prepare_stage.exe'),
+                   key=lambda path: path.stat().st_mtime)
+    return found[-1] if found else None
+
+
+def export_package(tool, container, disc, ppfs, destination, work, log):
+    """Turn one story disc's ordered PPF set into an equivalent Ketchup package.
+
+    The exporter reloads its own ketchup.json and refuses to finish unless the
+    package rebuilds exactly the stages and files the PPFs do. The baseline is
+    an unpatched inventory, which MGSM2Fix rebases onto the player's official
+    patches at load time."""
+    sectors, source = INTEGRAL_TRACKS[disc]
+    base = INTEGRAL_IMAGES[disc]
+    inventory = work/('integral-disc%d-baseline.ppf' % (disc+1))
+    inventory.write_bytes(make_ppf([], 'Ketchup native inventory highp=1', blockcheck_of(container, base)))
+    common = [tool, container, source, '-']
+    where = ['--image-offset', base, '--image-sectors', sectors, '--inventory', inventory]
+    legacy = [argument for path in sorted(ppfs, key=lambda path: path.name)
+              for argument in ('--legacy', path)]
+    run(common + [work/('integral-disc%d-export.ppf' % (disc+1))] + where
+        + ['--export-package', destination, '--legacy-group', PACKAGE_ID] + legacy, work, None, log)
+    manifest = destination/'ketchup.json'
+    exported = json.loads(manifest.read_text(encoding='utf-8'))
+    metadata = dict(
+        name='Integral English',
+        author='TideGear',
+        mod_version='1.0',
+        description=('English text for the Japanese-only parts of METAL GEAR SOLID: INTEGRAL '
+                     '(disc %d): briefings, codec save messages, items, menus, options, '
+                     'Previous Operations and the mission log. Built by tools/integral-english '
+                     'in MGSM2Fix; see its CREDITS.md for sources and credits. Requires MGSM2Fix '
+                     '4.0.3 or later with [Ketchup] Enabled = true. Turn off with '
+                     '[Patches] IntegralEnglish = false.' % (disc+1)))
+    final = {}
+    for key, value in exported.items():
+        if key == 'name':
+            final.update(name=metadata['name'], author=metadata['author'],
+                         mod_version=metadata['mod_version'])
+        elif key == 'description':
+            final['description'] = metadata['description']
+        else:
+            final[key] = value
+    manifest.write_bytes((json.dumps(final, indent=2, ensure_ascii=False)+'\n').encode('utf-8'))
+    # Load the final manifest exactly as MGSM2Fix will, after the metadata edit.
+    run(common + [work/('integral-disc%d-package.ppf' % (disc+1))] + where
+        + ['--packages', destination.parent], work, None, log)
+    files = sorted(path for path in destination.rglob('*') if path.is_file())
+    return dict(sha256=sha256(manifest.read_bytes()), bytes=sum(path.stat().st_size for path in files),
+                records=len(final.get('resources', [])) + len(final.get('files', [])),
+                exported_from=[path.name for path in sorted(ppfs, key=lambda path: path.name)])
+
+
 def raw_tails(name, description, image_path, base, folder, substitutes, block, report):
     """The one extra PPF a raw disc needs: every touched sector's EDC/ECC.
 
@@ -202,6 +262,13 @@ def main():
                              'disc image: SC_KEEP_LINES 6, OPTION_MC_CONTROL_SETTINGS 0, and '
                              'en_menu3 included')
     parser.add_argument('--compare-deployed', action='store_true')
+    parser.add_argument('--format', choices=('ppf', 'package'), default='ppf',
+                        help='ppf (the default) or package: the story discs as one Ketchup '
+                             'ketchup.json package per disc instead of ten PPFs, which needs '
+                             '[Ketchup] Enabled = true. The VR disc stays PPF either way')
+    parser.add_argument('--ketchup-tool', type=Path,
+                        help='ketchup_prepare_stage.exe for --format package (searched for '
+                             'under x64 in this checkout)')
     args = parser.parse_args()
     args.game = Path(require_game(str(args.game) if args.game else None))
     args.decomp = Path(require_decomp(str(args.decomp) if args.decomp else None))
@@ -217,6 +284,17 @@ def main():
         parser.error('output must be a new directory; existing runs are never overwritten')
     if args.variant == 'raw' and args.compare_deployed:
         parser.error('--compare-deployed compares against mods/, which is the collection build')
+    package = args.format == 'package'
+    if package and args.variant == 'raw':
+        parser.error('--format package is for the collection; a raw disc needs PPFs')
+    if package and args.compare_deployed:
+        parser.error('--compare-deployed compares PPFs; build --format ppf to compare')
+    if package:
+        args.ketchup_tool = args.ketchup_tool or find_ketchup_tool()
+        if args.ketchup_tool is None or not args.ketchup_tool.is_file():
+            parser.error('--format package needs ketchup_prepare_stage.exe; build the '
+                         'ketchup_prepare_stage target or pass --ketchup-tool <path>')
+        args.ketchup_tool = args.ketchup_tool.resolve()
     if len(str(output)) > 65 or ' ' in str(output):
         parser.error('use a short path without spaces for the PSYQ toolchain')
     # Fail before creating output or compiling anything when inputs are missing.
@@ -245,7 +323,7 @@ def main():
                INTEGRAL_ENGLISH_GAME=str(game), INTEGRAL_ENGLISH_DECOMP=str(decomp),
                INTEGRAL_ENGLISH_VARIANT=args.variant,
                PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
-    report = dict(variant=args.variant, base_commit=subprocess.check_output(
+    report = dict(variant=args.variant, format=args.format, base_commit=subprocess.check_output(
         ['git','-C',str(source),'rev-parse',BASE],text=True).strip(),
         # Whose source this is, recorded in every build rather than assumed.
         # The three overlays are compiled from it; see CREDITS.md.
@@ -326,7 +404,8 @@ def main():
     for disc, base in enumerate(INTEGRAL_IMAGES):
         block = blockcheck_of(container,base) if raw else None
         image = Disc(container,base)
-        target = mods/str(disc)
+        # A package build keeps the PPFs as build inputs and ships the export.
+        target = (work/'ppf' if package else mods)/str(disc)
         target.mkdir(parents=True)
         try:
             brf = relocation(image,'brf',(work/'brf_en.bin').read_bytes(),128,
@@ -456,11 +535,20 @@ def main():
     # Check overlapping writes in the actual packaged set, before offering it.
     for disc in (0,1):
         writes = {}
-        for path in sorted((mods/str(disc)).glob('*en_*.ppf')):
+        for path in sorted(((work/'ppf' if package else mods)/str(disc)).glob('*en_*.ppf')):
             for off,data in read_ppf(path):
                 for k,value in enumerate(data):
                     assert off+k not in writes or writes[off+k][0] == value, (path.name,hex(off+k),writes[off+k][1])
                     writes[off+k] = (value,path.name)
+    if package:
+        print('Exporting the story discs as Ketchup packages...', flush=True)
+        for disc in (0, 1):
+            ppfs = sorted((work/'ppf'/str(disc)).glob('*_en_*.ppf'))
+            item = export_package(args.ketchup_tool, container, disc, ppfs,
+                                  mods/str(disc)/PACKAGE_ID, work, log)
+            for name in item['exported_from']:
+                report.setdefault('package_inputs', {})[name] = report['outputs'].pop(name)
+            report['outputs']['INTEGRAL_disc%d %s package' % (disc+1, PACKAGE_ID)] = item
     if args.compare_deployed:
         # `vr_en_missions` and `vr_en_movie` were repartitioned on 2026-09-07:
         # the same disc bytes, split between the two files differently. Compared
@@ -505,13 +593,16 @@ def main():
     # a hand-kept one drifted out of date every time the port gained a patch.
     readme = TOOLS/('PACKAGE-README-raw.txt' if raw else 'PACKAGE-README.txt')
     stamp = ['', '-- This build ' + '-'*54, '',
-             'Variant: %s.  Patches: %d.' % (args.variant, len(report['outputs'])),
+             'Variant: %s.  Format: %s.  Outputs: %d.' % (args.variant, args.format, len(report['outputs'])),
              'SC_KEEP_LINES %d, OPTION_MC_CONTROL_SETTINGS %d, en_menu3 %s.'
              % (report['variant_constants']['SC_KEEP_LINES'],
                 report['variant_constants']['OPTION_MC_CONTROL_SETTINGS'],
                 'included' if raw else 'excluded'),
              'Decomp %s.  See SHA256SUMS.txt and build-report.json.'
              % report['base_commit'][:12], '']
+    if package:
+        stamp[-1:-1] = ['Story discs: one %s Ketchup package per disc, which needs' % PACKAGE_ID,
+                        '[Ketchup] Enabled = true. The VR disc uses PPFs.']
     for name in sorted(report['outputs']):
         item = report['outputs'][name]
         stamp.append('  %-38s %8d bytes  %5d records'
@@ -523,15 +614,15 @@ def main():
                 for p in sorted(dist.rglob('*')) if p.is_file()}
     (dist/'SHA256SUMS.txt').write_text(''.join(h+'  '+n+'\n' for n,h in manifest.items()),encoding='utf-8')
     # Fixed ZIP metadata and ordering; the report records the build environment.
-    zip_path = output/('Integral-English-%s.zip' % args.variant)
+    zip_path = output/('Integral-English-%s%s.zip' % (args.variant, '-package' if package else ''))
     with zipfile.ZipFile(zip_path,'w',compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(dist.rglob('*')):
             if path.is_file():
                 info = zipfile.ZipInfo(path.relative_to(dist).as_posix(),(2026,9,4,0,0,0))
                 info.compress_type = zipfile.ZIP_DEFLATED
                 archive.writestr(info,path.read_bytes())
-    print('Verified %d PPFs (%s variant, %d main + %d VR); %s'
-          % (len(report['outputs']), args.variant,
+    print('Verified %d outputs (%s variant, %s format, %d main + %d VR); %s'
+          % (len(report['outputs']), args.variant, args.format,
              sum(1 for n in report['outputs'] if '_disc' in n),
              sum(1 for n in report['outputs'] if '_vr_' in n), zip_path),flush=True)
 

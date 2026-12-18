@@ -92,6 +92,33 @@ static void TestParsing()
         json["edits"][0]["format"] = "pcx";
         Reject([&] { ParseText(json.dump()); });
     }
+    json = Valid();
+    json["edits"] = {
+        {{"stage", "abst"}, {"entry", "1:9cc2.p"}, {"action", "add"}, {"file", "a.pcx"}, {"format", "pcx-native"},
+            {"after", "1:8cde.p"}},
+        {{"stage", "abst"}, {"entry", "1:8ce4.p"}, {"action", "remove"}, {"expect_sha256", std::string(64, 'e')}},
+        {{"stage", "abst"}, {"entry", "1:2fbd.g"}, {"action", "replace"}, {"expect_sha256", std::string(64, 'f')},
+            {"file", "b.g"}, {"format", "raw"}}};
+    const auto structural = ParseText(json.dump()).edits;
+    Require(structural.size() == 3 && structural[0].action == ResourceAction::Replace
+        && structural[2].action == ResourceAction::Add && structural[2].after == ParseSelector("1:8cde.p")
+        && structural[2].expectedSha256.empty() && structural[1].action == ResourceAction::Remove
+        && structural[1].file.empty() && structural[1].expectedSha256 == std::string(64, 'e'),
+        "Recipe add/remove actions were not parsed");
+    const auto reject = [&](const auto &mutate) {
+        auto copy = json;
+        mutate(copy);
+        Reject([&] { ParseText(copy.dump()); });
+    };
+    reject([](auto &j) { j["edits"][0]["action"] = "move"; });
+    reject([](auto &j) { j["edits"][0]["expect_sha256"] = std::string(64, 'e'); });
+    reject([](auto &j) { j["edits"][0]["format"] = "pcx"; });
+    reject([](auto &j) { j["edits"][0]["after"] = "2:8cde.p"; });
+    reject([](auto &j) { j["edits"][0]["after"] = "1:9cc2.p"; });
+    reject([](auto &j) { j["edits"][1]["file"] = "a.pcx"; });
+    reject([](auto &j) { j["edits"][1]["after"] = "1:8cde.p"; });
+    reject([](auto &j) { j["edits"][2]["after"] = "1:8cde.p"; });
+    reject([](auto &j) { j["edits"][1]["entry"] = "1:9cc2.p"; });
 }
 
 static void TestSchema()

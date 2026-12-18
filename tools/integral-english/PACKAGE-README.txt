@@ -19,6 +19,11 @@ Keep your established DisableRAM, DisableCDROM and DisableFont settings when
 replacing another translation. The English patches do not themselves require
 changing these settings.
 
+Package builds put an integral-english folder (a Ketchup mod package) in each
+story disc folder instead of the ten PPFs. Those need MGSM2Fix 4.0.3 or later
+with Enabled = true in [Ketchup]; IntegralEnglish still turns them off. The VR
+disc uses PPFs either way.
+
 This is the collection variant: four brightness-help lines, KEY CONFIG handed to
 the collection's Control Settings panel, and no en_menu3 (the collection patches
 the title screen's disc-swap block itself, and the two layouts do not mix). It is

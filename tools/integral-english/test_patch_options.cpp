@@ -71,6 +71,12 @@ void synthetic_checks() {
     const auto storyPlan = prepare(dir, 99, "INTEGRAL", 0, Settings{});
     for (const auto &patch : storyPlan.patches)
         require(patch.group.empty(), "option selection does not infer ordered groups from filenames");
+    require(storyPlan.disabledPackages.empty(), "English package kept by default");
+    Settings noEnglish; noEnglish.english = false;
+    require(prepare(dir, 99, "INTEGRAL", 1, noEnglish).disabledPackages.contains("integral-english"),
+            "IntegralEnglish = false disables the English package");
+    require(prepare(dir, 99, "VR-DISK", 0, noEnglish).disabledPackages.empty(),
+            "IntegralEnglish leaves VR packages alone");
 }
 
 int main(int argc, char **argv)

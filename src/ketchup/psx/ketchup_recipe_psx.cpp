@@ -13,7 +13,7 @@ namespace Ketchup::Authoring
         std::map<std::filesystem::path, std::vector<unsigned char>> assets;
         uint64_t inputBytes = 0;
         for (const auto & edit : recipe.edits) {
-            if (!assets.contains(edit.file)) {
+            if (edit.action != Resources::ResourceAction::Remove && !assets.contains(edit.file)) {
                 auto bytes = read(edit.file);
                 inputBytes += bytes.size();
                 if (inputBytes > 256 * 1024 * 1024) {
@@ -40,8 +40,22 @@ namespace Ketchup::Authoring
                                   std::vector<Resources::ResourceReplacement> replacements;
                                   uint64_t bytes = 0;
                                   for (const auto *edit : groups.at(name)) {
-                                      const auto original = baseline.Export(edit->selector);
-                                      Resources::CheckResourceSha256(original, edit->expectedSha256);
+                                      std::optional<Resources::ResourceKey> after;
+                                      if (edit->after) {
+                                          after = edit->after->entry;
+                                      }
+                                      if (edit->action == Resources::ResourceAction::Remove) {
+                                          Resources::CheckResourceSha256(
+                                              baseline.Export(edit->selector), edit->expectedSha256);
+                                          replacements.push_back({ edit->selector, edit->expectedSha256, {},
+                                              edit->pcxImport, edit->action, after });
+                                          continue;
+                                      }
+                                      std::vector<unsigned char> original;
+                                      if (edit->action == Resources::ResourceAction::Replace) {
+                                          original = baseline.Export(edit->selector);
+                                          Resources::CheckResourceSha256(original, edit->expectedSha256);
+                                      }
                                       std::span<const unsigned char> replacement = assets.at(edit->file);
                                       if (edit->png) {
                                           converted.push_back(png->Import(original, replacement));
@@ -51,8 +65,8 @@ namespace Ketchup::Authoring
                                       if (bytes > 0x7FFF * PayloadSize) {
                                           throw std::out_of_range("Recipe resources exceed the stage sector limit");
                                       }
-                                      replacements.push_back(
-                                          { edit->selector, edit->expectedSha256, replacement, edit->pcxImport });
+                                      replacements.push_back({ edit->selector, edit->expectedSha256, replacement,
+                                          edit->pcxImport, edit->action, after });
                                   }
                                   auto payload = baseline.ReplaceMany(replacements);
                                   result.stages.emplace(name, payload);

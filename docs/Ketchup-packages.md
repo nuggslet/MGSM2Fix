@@ -317,7 +317,7 @@ Only `version` is required.
 | `requires` | `[]` | IDs of packages that must also be enabled and are applied first |
 | `target` | from the folder | Restricts which game/version the package accepts; see below |
 | `patches` | `[]` | Binary patches applied to the whole game image or ROM |
-| `resources` | `[]` | Individual asset replacements (MGS1 textures/models, DS files) |
+| `resources` | `[]` | Individual asset replacements (MGS1 textures/models/binaries, DS files); MGS1 can also add or remove stage archive members |
 | `files` | none | MGS1 only: patches for individual files on the disc |
 | `scripts` | none | Squirrel scripts run inside the collection; see [Scripts](#scripts) |
 | `script_api` | `1` | The script API version `scripts` are written for |
