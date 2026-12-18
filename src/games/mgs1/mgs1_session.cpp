@@ -103,8 +103,8 @@ void MGS1Session::Initialize(M2_EmuR3000 *cpu)
         session->ram = cpu->BufferDRAM;
         session->ramSize = cpu->SizeDRAM;
         session->pipeline = context.pipeline;
-        session->freecam = MGS1Freecam::Create(
-            context, { M2Config::bFreecam, M2Config::fFreecamSpeed, M2Config::fFreecamMouseSensitivity });
+        session->freecam = MGS1Freecam::Create(context, { M2Config::bFreecam, M2Config::fFreecamSpeed,
+            M2Config::fFreecamMouseSensitivity, M2Config::fFreecamStickSensitivity });
         MGS1RenderCapture::Attach(*session, context);
 
         std::lock_guard lock(RegistryMutex);

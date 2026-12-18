@@ -342,10 +342,67 @@ static void RuntimeLifetime()
 }
 #endif
 
+static void ControllerPolicy()
+{
+    std::array<unsigned char, Pad::StateSize> state {};
+    const auto put = [&](size_t offset, auto value) { std::memcpy(state.data() + offset, &value, sizeof(value)); };
+    const auto word = [&](size_t offset) { uint32_t value; std::memcpy(&value, state.data() + offset, 4); return value; };
+    const auto real = [&](size_t offset) { float value; std::memcpy(&value, state.data() + offset, 4); return value; };
+    constexpr uint32_t game = 0xF0 | Pad::Start | 0x1000 | 0x2000;
+    const auto fill = [&](uint32_t buttons) {
+        put(Pad::Buttons, buttons);
+        put(Pad::Held, buttons);
+        put(Pad::RightX, 0.5f);
+        put(Pad::RightY, -1.0f);
+        put(Pad::LeftTrigger, 0.25f);
+        put(Pad::RightTrigger, 1.0f);
+        put(16, 0.75f);
+    };
+
+    fill(game | Pad::Captured);
+    const auto sample = ReadPad(state);
+    assert(sample.buttons == (game | Pad::Captured) && sample.lookX == 0.5f && sample.lookY == -1.0f);
+    assert(sample.back == 0.25f && sample.forward == 1.0f);
+    FilterPad(state, true);
+    assert(word(Pad::Buttons) == game && word(Pad::Held) == game);
+    for (const auto offset : {Pad::RightX, Pad::RightY, Pad::LeftTrigger, Pad::RightTrigger}) assert(real(offset) == 0);
+    assert(real(16) == 0.75f);
+
+    fill(game | Pad::Cross | Pad::L3);
+    const auto untouched = state;
+    FilterPad(state, false);
+    assert(state == untouched);
+    fill(game | Pad::Cross | Pad::Toggle);
+    FilterPad(state, false);
+    assert(word(Pad::Buttons) == (game | Pad::Cross) && word(Pad::Held) == (game | Pad::Cross) && real(Pad::RightX) == 0.5f);
+
+    const std::array<PadSample, 2> pads {PadSample {Pad::R1, 0.75f, -0.25f, 0.5f, 0}, PadSample {Pad::Cross, 0.75f, 0, 0, 1}};
+    const auto combined = CombinePads(pads);
+    assert(combined.buttons == (Pad::R1 | Pad::Cross) && combined.lookX == 1 && combined.lookY == -0.25f);
+    assert(combined.back == 0.5f && combined.forward == 1);
+    assert(CombinePads({}).buttons == 0);
+
+    auto movement = ReadPadMovement({Pad::Circle | Pad::L1 | Pad::Cross, 0.1f, -0.1f, 0.1f, 1});
+    assert(movement.forward == 1 && movement.right == 1 && movement.up == -1 && movement.fast);
+    assert(movement.lookX == 0 && movement.lookY == 0);
+    movement = ReadPadMovement({Pad::Square | Pad::R1, 0, 1, 1, 0.575f});
+    assert(movement.right == -1 && movement.up == 1 && !movement.fast);
+    assert(std::abs(movement.forward + 0.5) < 0.0001 && movement.lookX == 0 && std::abs(movement.lookY - 1) < 0.0001);
+    movement = ReadPadMovement({0, -0.575f, 0, 0, 0});
+    assert(std::abs(movement.lookX + 0.25) < 0.0001 && movement.lookY == 0);
+    assert(ReadPadMovement({Pad::R2, 0, 0, 0, 0}).forward == 1);
+    assert(ReadPadMovement({Pad::L2, 0, 0, 0, 0}).forward == -1);
+
+    Camera camera;
+    camera.Move(0.5, 0, 0, 0.1, 1000, false);
+    assert(std::abs(camera.position.z - 50) < 0.0001);
+}
+
 int main(int argc, char **argv)
 {
     Math();
     InputPolicy();
+    ControllerPolicy();
     Boundaries();
     Restoration();
 #ifdef MGS1_FREECAM_RUNTIME_TEST

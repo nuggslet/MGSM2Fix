@@ -85,9 +85,10 @@ Forward/back moves Snake and left/right turns him; hold the first-person button 
 It works in the main game of every version, including Integral, but not the VR missions.
 
 ### Freecam
-Set `Enabled = true` under `[Freecam]`, then press **F9** in game to toggle the camera.
+Set `Enabled = true` under `[Freecam]`, then press **F9** (or click both sticks, **L3 + R3**) in game to toggle the camera.
 Hold the **left mouse** button to aim, use **WASD** to move, **Q/E** to move down/up, and hold **Shift** to move faster.
-The game keeps running while the freecam is on, and those keys don't reach the game; arrow keys and controllers still control the game.
+On a controller, the **right stick** aims, **R2/L2** move forward/back, **Square/Circle** move left/right, **R1/L1** move up/down, hold **Cross** to move faster, and **Triangle** returns to the game's camera.
+The game keeps running while the freecam is on. Those keys and buttons don't reach the game; arrow keys, the left stick, the d-pad and Start still control the game.
 
 ### Official patches and textures
 `[Official Patches]` and `[Official Textures]` turn groups of the Master Collection's own patches and high-resolution textures on or off.

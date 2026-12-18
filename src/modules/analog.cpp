@@ -68,6 +68,16 @@ namespace
         return InputHooks().Invoke<LRESULT>(GameWindowProc, window, message, wParam, lParam);
     }
 
+#ifdef _WIN64
+    // Fills one controller's state from Steam Input or XInput before scripts and the emulator read it.
+    uintptr_t __fastcall ControllerState(void *hub, unsigned index, unsigned char *state)
+    {
+        const auto result = InputHooks().Invoke<uintptr_t>(ControllerState, hub, index, state);
+        if (state) MGS1Freecam::FilterController(index, std::span<unsigned char, 48>(state, 48));
+        return result;
+    }
+#endif
+
     ATOM WINAPI RegisterInputWindowClass(const WNDCLASSEXA *windowClass)
     {
         const auto result = InputHooks().Invoke<ATOM>(RegisterInputWindowClass, windowClass);
@@ -125,6 +135,12 @@ void Analog::Load()
                 if (!InputHooks().Hook(reinterpret_cast<void *>(&RegisterClassExA), RegisterInputWindowClass,
                     "[MGS 1] [Freecam] Game window registration"))
                     spdlog::warn("[MGS 1] [Freecam] Cannot block the left mouse button; the game will also receive it while freecam is on.");
+#ifdef _WIN64
+                if (!InputHooks().Hook(
+                    "48 8B C4 48 89 58 08 48 89 68 20 56 57 41 55 41 56 41 57 48 81 EC B0 00 00 00 0F 29 70 C8 0F 29 78 B8",
+                    0, ControllerState, "[MGS 1] [Freecam] Controller state"))
+                    spdlog::warn("[MGS 1] [Freecam] Controller controls are unavailable; use the keyboard and mouse.");
+#endif
             }
 #ifndef _WIN64
             if (M2Config::bAnalog.has_value() && M2Config::bAnalog.value())

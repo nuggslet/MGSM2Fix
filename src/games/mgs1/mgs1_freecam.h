@@ -13,6 +13,7 @@ public:
     {
         bool enabled;
         float speed, mouseSensitivity;
+        float stickSensitivity = 120;
     };
 
     struct Runtime;
@@ -27,5 +28,6 @@ public:
     static bool CapturesInput();
     static bool CapturesMouseMessage(unsigned message);
     static void FilterKeyboard(std::span<unsigned char, 256> keys);
+    static void FilterController(unsigned index, std::span<unsigned char, 48> state);
     static void Disable(const char *reason);
 };

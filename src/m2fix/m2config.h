@@ -66,6 +66,7 @@ public:
     static inline bool bFreecam = false;
     static inline float fFreecamSpeed = 10000.0f;
     static inline float fFreecamMouseSensitivity = 0.2f;
+    static inline float fFreecamStickSensitivity = 120.0f;
     static inline bool bGamePAL60 = false;
     static inline bool bGameFirstPerson = false;
     static inline MGS1Official::Settings mOfficialPatches;

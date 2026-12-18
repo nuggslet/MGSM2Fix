@@ -32,6 +32,99 @@ namespace MGS1FreecamCamera
         return active && (message == 0x0201 || message == 0x0203);
     }
 
+    // Controller bits of the collection's native pad state, as used by its KEY constants.
+    namespace Pad
+    {
+        inline constexpr uint32_t Cross = 0x1, Circle = 0x2, Select = 0x4, Start = 0x8;
+        inline constexpr uint32_t R1 = 0x100, L1 = 0x200, Square = 0x400, Triangle = 0x800;
+        inline constexpr uint32_t L2 = 0x10000, R2 = 0x20000, L3 = 0x40000, R3 = 0x80000;
+        inline constexpr uint32_t Toggle = L3 | R3;
+        // The d-pad, left stick and Start stay with the game.
+        inline constexpr uint32_t Captured = Cross | Circle | Select | R1 | L1 | Square | Triangle | L2 | R2 | L3 | R3;
+
+        // Native per-controller state filled once per input update.
+        inline constexpr size_t Buttons = 0, RightX = 24, RightY = 28, LeftTrigger = 32, RightTrigger = 36, Held = 44;
+        inline constexpr size_t StateSize = 48;
+    } // namespace Pad
+
+    struct PadSample
+    {
+        uint32_t buttons = 0;
+        float lookX = 0, lookY = 0, back = 0, forward = 0;
+    };
+
+    inline PadSample ReadPad(std::span<const unsigned char, Pad::StateSize> state)
+    {
+        PadSample sample;
+        std::memcpy(&sample.buttons, state.data() + Pad::Buttons, sizeof(sample.buttons));
+        std::memcpy(&sample.lookX, state.data() + Pad::RightX, sizeof(float));
+        std::memcpy(&sample.lookY, state.data() + Pad::RightY, sizeof(float));
+        std::memcpy(&sample.back, state.data() + Pad::LeftTrigger, sizeof(float));
+        std::memcpy(&sample.forward, state.data() + Pad::RightTrigger, sizeof(float));
+        return sample;
+    }
+
+    inline void FilterPad(std::span<unsigned char, Pad::StateSize> state, bool active)
+    {
+        uint32_t buttons;
+        std::memcpy(&buttons, state.data() + Pad::Buttons, sizeof(buttons));
+        // Swallow the toggle chord even while freecam is off, so it never reaches the game.
+        const auto blocked = active ? Pad::Captured : (buttons & Pad::Toggle) == Pad::Toggle ? Pad::Toggle : 0;
+        for (const auto offset : { Pad::Buttons, Pad::Held }) {
+            uint32_t value;
+            std::memcpy(&value, state.data() + offset, sizeof(value));
+            value &= ~blocked;
+            std::memcpy(state.data() + offset, &value, sizeof(value));
+        }
+        if (active) {
+            constexpr float zero = 0;
+            for (const auto offset : { Pad::RightX, Pad::RightY, Pad::LeftTrigger, Pad::RightTrigger }) {
+                std::memcpy(state.data() + offset, &zero, sizeof(zero));
+            }
+        }
+    }
+
+    inline PadSample CombinePads(std::span<const PadSample> pads)
+    {
+        PadSample combined;
+        for (const auto & pad : pads) {
+            combined.buttons |= pad.buttons;
+            combined.lookX += pad.lookX;
+            combined.lookY += pad.lookY;
+            combined.back = std::max(combined.back, pad.back);
+            combined.forward = std::max(combined.forward, pad.forward);
+        }
+        combined.lookX = std::clamp(combined.lookX, -1.0f, 1.0f);
+        combined.lookY = std::clamp(combined.lookY, -1.0f, 1.0f);
+        return combined;
+    }
+
+    struct PadMovement
+    {
+        double forward, right, up, lookX, lookY;
+        bool fast;
+    };
+
+    inline PadMovement ReadPadMovement(const PadSample & pad)
+    {
+        constexpr double deadzone = 0.15;
+        const auto held = [&](uint32_t button) {
+            return (pad.buttons & button) ? 1.0 : 0.0;
+        };
+        const auto trigger = [&](float value, uint32_t button) {
+            // Steam Input can report triggers only as buttons, leaving the analog value at zero.
+            const auto pulled = std::max(static_cast<double>(value), held(button));
+            return std::clamp((pulled - deadzone) / (1 - deadzone), 0.0, 1.0);
+        };
+        // Radial deadzone with a squared response, for fine aim near the centre.
+        const double x = pad.lookX, y = pad.lookY, length = std::sqrt(x * x + y * y);
+        const double scale = length > deadzone
+            ? std::pow(std::min((length - deadzone) / (1 - deadzone), 1.0), 2) / length
+            : 0.0;
+        return { trigger(pad.forward, Pad::R2) - trigger(pad.back, Pad::L2), held(Pad::Circle) - held(Pad::Square),
+            held(Pad::R1) - held(Pad::L1), x * scale, y * scale, (pad.buttons & Pad::Cross) != 0 };
+    }
+
     struct MovementInput
     {
         int forward, right, up;
@@ -137,7 +230,8 @@ namespace MGS1FreecamCamera
                 return;
             }
             const auto distance = std::clamp(seconds, 0.0, 0.1) * speed * (fast ? 4.0 : 1.0);
-            position = position + direction * (distance / length);
+            // Partial analog input moves slower; combined full inputs never exceed full speed.
+            position = position + direction * (distance * std::min(length, 1.0) / length);
             position.x = std::clamp(position.x, -PositionLimit, PositionLimit);
             position.y = std::clamp(position.y, -PositionLimit, PositionLimit);
             position.z = std::clamp(position.z, -PositionLimit, PositionLimit);

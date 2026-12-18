@@ -108,7 +108,8 @@ void M2Config::Load()
         inipp::get_value(ini.sections["Game"], "FirstPerson", bGameFirstPerson);
         inipp::get_value(ini.sections["Freecam"], "Enabled", bFreecam);
         for (const auto &[key, value] : {
-            std::pair{"Speed", &fFreecamSpeed}, std::pair{"MouseSensitivity", &fFreecamMouseSensitivity}})
+            std::pair{"Speed", &fFreecamSpeed}, std::pair{"MouseSensitivity", &fFreecamMouseSensitivity},
+            std::pair{"StickSensitivity", &fFreecamStickSensitivity}})
         {
             if (ini.sections["Freecam"].contains(key)
                 && (!inipp::get_value(ini.sections["Freecam"], key, *value)
@@ -312,6 +313,7 @@ void M2Config::Load()
     spdlog::info("[Config] bFreecam: {}", bFreecam);
     spdlog::info("[Config] fFreecamSpeed: {}", fFreecamSpeed);
     spdlog::info("[Config] fFreecamMouseSensitivity: {}", fFreecamMouseSensitivity);
+    spdlog::info("[Config] fFreecamStickSensitivity: {}", fFreecamStickSensitivity);
     for (size_t i = 0; i < MGS1Official::Keys.size(); ++i)
         spdlog::info("[Config] mOfficialPatches[{}]: {}", MGS1Official::Keys[i], mOfficialPatches.enabled[i]);
     for (size_t i = 0; i < MGS1OfficialTextures::Keys.size(); ++i)
