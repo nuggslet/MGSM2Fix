@@ -29,6 +29,8 @@ namespace KetchupNative
     bool Begin(std::string ramScope);
     bool HasCompositionBaseline();
     bool RecordOfficialRam(Ketchup::OfficialRamSnapshot snapshot);
+    // The collection resets its official RAM table and sets up the disc again.
+    void RetireForReinit();
     std::optional<Ketchup::SectorPlan> PrepareOfficialRam(uint64_t ramBase, uint64_t ramRange);
     std::vector<Ketchup_RamPatch> ComposedRamWrites();
     // The collection's high-precision setting selects official disc patches.

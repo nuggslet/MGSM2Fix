@@ -540,7 +540,11 @@ bool SQKetchup<Q>::ProcessDisk(
 
     Ketchup_PatchPlan plan;
     if (root.exists() && root.is_directory()) {
-        plan = M2Fix::GameInstance().SQKetchupPlan(root.path(), title, version, disk);
+        std::set<std::string> ids;
+        for (const auto & package : packages) {
+            ids.insert(package.id);
+        }
+        plan = M2Fix::GameInstance().SQKetchupPlan(root.path(), title, version, disk, ids);
     }
     std::erase_if(plan.patches, [](const auto & patch) { return patch.path.filename() == L"ketchup-legacy.json"; });
     for (const auto & message : plan.messages) {

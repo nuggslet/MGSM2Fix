@@ -203,8 +203,6 @@ void M2Config::Load()
                               " using the default.", mode);
         }
     }
-    inipp::get_value(ini.sections["Patches"], "IntegralEnglish", bPatchesIntegralEnglish);
-    inipp::get_value(ini.sections["Patches"], "IntegralVREnglish", bPatchesIntegralVREnglish);
     inipp::get_value(ini.sections["Patches"], "GrenadeDelayFix", bPatchesGrenadeDelay);
     inipp::get_value(ini.sections["Cheats"], "UnlockVRMissions", bCheatsUnlockVRMissions);
     inipp::get_value(ini.sections["Cheats"], "UnlockVRExtras", bCheatsUnlockVRExtras);
@@ -226,7 +224,6 @@ void M2Config::Load()
             else spdlog::warn("[Config] StageSelect: '{}' is longer than a stage name (7 characters); ignored.", v);
         }
     }
-    inipp::get_value(ini.sections["Game"], "EnglishText", bGameEnglishText);
     inipp::get_value(ini.sections["Cheats"], "UnlockBriefing", bCheatsUnlockBriefing);
     {
         // Comma-separated ids: items are MGS1's IT_* numbering (Camera is 12),
@@ -355,14 +352,11 @@ void M2Config::Load()
     spdlog::info("[Config] eBrightnessText: {}",
         eBrightnessText == M2BrightnessText::Fixed    ? "fixed"    :
         eBrightnessText == M2BrightnessText::Original ? "original" : "collection");
-    spdlog::info("[Config] bPatchesIntegralEnglish: {}", bPatchesIntegralEnglish);
-    spdlog::info("[Config] bPatchesIntegralVREnglish: {}", bPatchesIntegralVREnglish);
     spdlog::info("[Config] bPatchesGrenadeDelay: {}", bPatchesGrenadeDelay);
     if (bGameStageSelect)
         spdlog::info("[Config] bGameStageSelect: true ({})", sGameStageSelect);
     else
         spdlog::info("[Config] bGameStageSelect: false");
-    spdlog::info("[Config] bGameEnglishText: {}", bGameEnglishText);
     spdlog::info("[Config] bCheatsUnlockBriefing: {}", bCheatsUnlockBriefing);
     spdlog::info("[Config] bCheatsUnlockVRMissions: {}", bCheatsUnlockVRMissions);
     spdlog::info("[Config] bCheatsUnlockVRExtras: {}", bCheatsUnlockVRExtras);

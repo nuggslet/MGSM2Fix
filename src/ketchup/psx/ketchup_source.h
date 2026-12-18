@@ -181,9 +181,6 @@ namespace Ketchup
             }
         }
 
-        // The selected patches' writes, as raw-image ranges.
-        const std::vector<RawWriteRange> & Writes() const { return writes; }
-
         std::vector<unsigned char> ReadStage(const std::string & name) const
         {
             const auto & stage = Find(name);

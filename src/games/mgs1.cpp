@@ -259,15 +259,15 @@ void MGS1::AnalogLoop()
 }
 
 Ketchup_PatchPlan MGS1::SQKetchupPlan(const std::filesystem::path &root,
-    const Ketchup_TitleInfo &title, const Ketchup_VersionInfo &version, const Ketchup_DiskInfo &disk)
+    const Ketchup_TitleInfo &title, const Ketchup_VersionInfo &version, const Ketchup_DiskInfo &disk,
+    const std::set<std::string> &packages)
 {
     const MGS1PatchOptions::Settings settings {
-        M2Config::bPatchesIntegralEnglish, M2Config::bPatchesIntegralVREnglish,
         M2Config::bPatchesGrenadeDelay, M2Config::bCheatsUnlockVRMissions,
         M2Config::bCheatsUnlockVRExtras, M2Config::bCheatsUnlockVRMovies,
         M2Config::bCheatsUnlockTitleBonuses
     };
-    auto selected = MGS1PatchOptions::prepare(root, title.id, version.name, disk.id, settings);
+    auto selected = MGS1PatchOptions::prepare(root, title.id, version.name, disk.id, settings, packages);
     Ketchup_PatchPlan plan;
     plan.messages = std::move(selected.messages);
     plan.disabledPackages = std::move(selected.disabledPackages);
@@ -540,10 +540,11 @@ void MGS1::SQOnUpdateGadgets()
             }
         }
 
-        // Integral selects Japanese text in its own option screen by default.
-        // Hold the language bit set until it survives on its own, then stop, so
-        // English is what a new game starts with while the in-game option stays
-        // free to choose Japanese afterwards.
+        // Integral selects Japanese text in its own option screen by default. A
+        // mod can choose the language its text is in (mgs1_text.text_track):
+        // hold the language bit that way until it survives on its own, then
+        // stop, so that is what a new game starts with while the in-game option
+        // stays free to choose the other afterwards.
         //
         // Waiting for the title screen specifically matters: the setting is
         // restored from the memory card as the title loads, which overwrites an
@@ -569,37 +570,39 @@ void MGS1::SQOnUpdateGadgets()
                 }
                 MGS1_LanguageLast = english;
             }
-            if (M2Config::bGameEnglishText) {
+            if (const auto track = MGS1TextMods::TextTrack()) {
+                const SQInteger selected = *track ? setting | MGS1_LanguageMask : setting & ~MGS1_LanguageMask;
+                const auto language = [](bool value) { return value ? "English" : "Japanese"; };
                 if (!MGS1_LanguageDone) {
-                    if (!english) {
-                        SQEmuTask<Squirk::Standard>::SetRamValue(CHAR_BIT, MGS1_LanguagePTR,
-                            setting | MGS1_LanguageMask);
-                        spdlog::debug("[MGS 1] Selected English text (0x{:x}: 0x{:02x} -> 0x{:02x}).",
-                            MGS1_LanguagePTR, setting, setting | MGS1_LanguageMask);
+                    if (english != *track) {
+                        SQEmuTask<Squirk::Standard>::SetRamValue(CHAR_BIT, MGS1_LanguagePTR, selected);
+                        spdlog::debug("[MGS 1] Selected {} text (0x{:x}: 0x{:02x} -> 0x{:02x}).",
+                            language(*track), MGS1_LanguagePTR, setting, selected);
                         MGS1_LanguageHeld = 0;
-                        MGS1_LanguageLast = 1;
+                        MGS1_LanguageLast = *track;
                     }
                     else if (!strcmp(MGS1_StageName, "title")
                         && ++MGS1_LanguageHeld >= MGS1_LanguageHoldFrames) {
                         MGS1_LanguageDone = true;
-                        MGS1_LanguageWanted = true;
-                        spdlog::info("[MGS 1] English text enabled; the in-game language option can still change it.");
+                        MGS1_LanguageWanted = *track;
+                        spdlog::info("[MGS 1] {} text selected.", language(*track));
                     }
                 }
                 else if (!strcmp(MGS1_StageName, "option")) {
                     if (MGS1_LanguageWanted != (english != 0)) {
                         MGS1_LanguageWanted = english != 0;
                         spdlog::info("[MGS 1] Text language set to {} from the options screen.",
-                            english ? "English" : "Japanese");
+                            language(MGS1_LanguageWanted));
                     }
                 }
-                else if (MGS1_LanguageWanted && !english) {
-                    SQEmuTask<Squirk::Standard>::SetRamValue(CHAR_BIT, MGS1_LanguagePTR,
-                        setting | MGS1_LanguageMask);
-                    MGS1_LanguageLast = 1;
+                else if (MGS1_LanguageWanted != (english != 0)) {
+                    const SQInteger wanted = MGS1_LanguageWanted ? setting | MGS1_LanguageMask
+                                                                 : setting & ~MGS1_LanguageMask;
+                    SQEmuTask<Squirk::Standard>::SetRamValue(CHAR_BIT, MGS1_LanguagePTR, wanted);
+                    MGS1_LanguageLast = MGS1_LanguageWanted;
                     if (++MGS1_LanguageLogs <= 64) {
-                        spdlog::debug("[MGS 1] Restored English text: something cleared it in scene \"{}\" (0x{:02x} -> 0x{:02x}).",
-                            MGS1_StageName, setting, setting | MGS1_LanguageMask);
+                        spdlog::debug("[MGS 1] Restored {} text: something changed it in scene \"{}\" (0x{:02x} -> 0x{:02x}).",
+                            language(MGS1_LanguageWanted), MGS1_StageName, setting, wanted);
                     }
                 }
             }

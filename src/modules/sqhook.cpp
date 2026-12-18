@@ -947,6 +947,9 @@ template <Squirk Q>
 SQInteger SQHook<Q>::SQNative_setLogFilename(HSQUIRRELVM<Q> v)
 {
     spdlog::info("[SQ] ROM image is {}.", SQTitleProf<Q>::GetExecutable());
+    // init_emulator has just emptied s_ram_patch_binary; its onInitializeFinish
+    // would otherwise look like an official RAM change on the outgoing disc.
+    KetchupNative::RetireForReinit();
     return 0;
 }
 

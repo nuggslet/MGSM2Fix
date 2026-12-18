@@ -92,12 +92,18 @@ of the English package and the MGSM2Fix upstream PR. Inputs are the collection's
 Integral and USA VR containers, Python and these scripts; no decomp build or
 extracted executable is needed.
 
-**INI controls (2026-09-11):** deploy with `py vr_grenade.py --deploy` to
-install both collection layouts and their `.ppf.json` companions. Ketchup chooses
-Japanese or English at startup using `[Patches] IntegralVREnglish` and the
-presence of the mission PPF. `[Patches] GrenadeDelayFix = false` skips both
-texture variants and restores the five English briefing digits to 5 while
-loading the mission PPF. True uses the corrected decal and 4 in either language.
+**INI controls (2026-09-11, packaged 2026-12):** package builds ship the two
+grenade fixes as Ketchup packages in the VR folder: `integral-vr-grenade-fix`
+(Japanese decal and briefing digits) and `integral-vr-grenade-fix-english`
+(decal only; it requires `integral-english`, whose briefings already say 4).
+MGSM2Fix keeps the English one when `integral-english` is installed and the
+Japanese one otherwise; `[Patches] GrenadeDelayFix = false` skips both, so
+English briefings then still say 4. For PPF installs, `py vr_grenade.py
+--deploy` installs both collection layouts and their `.ppf.json` companions;
+Ketchup chooses the layout by the presence of the English mission PPF, and
+`GrenadeDelayFix = false` skips both texture variants and restores the five
+English briefing digits to 5 while loading the mission PPF. True uses the
+corrected decal and 4 in either language.
 Changing the INI needs a game restart, **not a rebuild**. Rebuild/redeploy only
 when the English mission PPF itself changes.
 
@@ -165,22 +171,22 @@ See HISTORY sections 29-30 for the investigation and extension.
 
 ## Optional PPF controls in MGSM2Fix.ini
 
-These seven options control installed PPF assets; they do not download or embed
+These five options control installed patch assets; they do not download or embed
 game data. Restart the game after changing them. Keep the supplied filenames.
 
 | Section | Setting | Default | Scope |
 |---|---|---|---|
-| Patches | `IntegralEnglish` | true | All known main-game `en_*` families on both Integral discs |
-| Patches | `IntegralVREnglish` | true | All eight Integral VR English families |
-| Patches | `GrenadeDelayFix` | true | Grenade decal and all five briefing copies; auto-selects Japanese/English |
+| Patches | `GrenadeDelayFix` | true | Grenade decal and, for Japanese text or PPF installs, all five briefing copies; auto-selects Japanese/English |
 | Cheats | `UnlockVRMissions` | false | Integral and USA VR mission unlock PPFs |
 | Cheats | `UnlockVRExtras` | false | Integral VR EXTRA menu unlock PPF |
 | Cheats | `UnlockVRMovies` | false | Integral VR movie unlock PPF |
 | Cheats | `UnlockTitleBonuses` | false | Integral and USA title bonuses on both story discs |
 
-`EnglishText` still selects Integral's own language bit; it is not the English
-PPF master switch. `UnlockBriefing` remains a separate existing control. All
-four new unlock settings are false in the installed INI. The eight unlock PPFs
+The English packages are turned off by removing them; their `mgs1_text`
+section selects Integral's English text for new games (MGSM2Fix 4.0.5 removed
+the former `IntegralEnglish`, `IntegralVREnglish` and `EnglishText` settings).
+Loose English PPFs are applied whenever installed. `UnlockBriefing` remains a separate existing control. All
+four unlock settings are false in the installed INI. The eight unlock PPFs
 (two Integral title, two USA title, two VR mission, extras and movies) are installed
 but skipped until enabled; copies parked earlier remain available as backups.
 Disabling an unlock does not erase progress already stored in a save.

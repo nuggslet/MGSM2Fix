@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iomanip>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -19,13 +20,12 @@ namespace MGS1PatchOptions
 {
     struct Settings
     {
-        bool english = true, vrEnglish = true, grenade = true;
+        bool grenade = true;
         bool missions = false, extras = false, movies = false, titleBonuses = false;
     };
     enum class Kind
     {
         Other,
-        English,
         VREnglish,
         Missions,
         Extras,
@@ -38,6 +38,11 @@ namespace MGS1PatchOptions
     inline constexpr const char *MissionFile = "INTEGRAL_vr_en_missions.ppf";
     inline constexpr const char *GrenadeJP = "INTEGRAL_vr_fix_grenade_delay.ppf";
     inline constexpr const char *GrenadeEN = "INTEGRAL_vr_fix_grenade_delay_english.ppf";
+    // GrenadeDelayFix picks one of these: the English one is only the decal,
+    // because Integral English's own briefings already give four seconds.
+    inline constexpr const char *EnglishPackage = "integral-english";
+    inline constexpr const char *GrenadePackageJP = "integral-vr-grenade-fix";
+    inline constexpr const char *GrenadePackageEN = "integral-vr-grenade-fix-english";
 
     inline std::string lower(std::string name)
     {
@@ -59,11 +64,6 @@ namespace MGS1PatchOptions
         };
         if (title == 99 && version == "INTEGRAL" && disk < 2) {
             const auto prefix = "integral_disc" + std::to_string(disk + 1);
-            if (matches(prefix + "_en_",
-                    { "items", "menu", "menu2", "menu3", "menu3_raw", "option", "preope", "brf", "savemsg", "camsave",
-                        "abst", "pad2" })) {
-                return Kind::English;
-            }
             if (name == prefix + "_unlock_title.ppf") {
                 return Kind::Title;
             }
@@ -201,11 +201,20 @@ namespace MGS1PatchOptions
     }
 
     inline Plan prepare(const std::filesystem::path & root, unsigned title, const std::string & version, unsigned disk,
-        const Settings & settings)
+        const Settings & settings, const std::set<std::string> & packages = {})
     {
         Plan plan;
-        if (title == 99 && version == "INTEGRAL" && disk < 2 && !settings.english) {
-            plan.disabledPackages.emplace("integral-english", "[Patches] IntegralEnglish is off");
+        if (title == 99 && version == "VR-DISK") {
+            if (!settings.grenade) {
+                plan.disabledPackages.emplace(GrenadePackageJP, "[Patches] GrenadeDelayFix is off");
+                plan.disabledPackages.emplace(GrenadePackageEN, "[Patches] GrenadeDelayFix is off");
+            }
+            else if (packages.contains(EnglishPackage)) {
+                plan.disabledPackages.emplace(GrenadePackageJP, "Integral English uses " + std::string(GrenadePackageEN));
+            }
+            else {
+                plan.disabledPackages.emplace(GrenadePackageEN, "it is for Integral English");
+            }
         }
         std::vector<std::filesystem::path> files;
         for (const auto & entry : std::filesystem::directory_iterator(root)) {
@@ -221,7 +230,7 @@ namespace MGS1PatchOptions
                 mission = path;
             }
         }
-        bool english = settings.vrEnglish && !mission.empty();
+        bool english = !mission.empty();
         bool validEnglish = true;
         std::string missionFingerprint;
         std::map<uint64_t, unsigned char> replacement;
@@ -246,8 +255,7 @@ namespace MGS1PatchOptions
             const auto kind = classify(title, version, disk, path.filename().string());
             bool enabled = true;
             switch (kind) {
-                case Kind::English: enabled = settings.english; break;
-                case Kind::VREnglish: enabled = settings.vrEnglish && (path != mission || validEnglish); break;
+                case Kind::VREnglish: enabled = path != mission || validEnglish; break;
                 case Kind::Missions: enabled = settings.missions; break;
                 case Kind::Extras: enabled = settings.extras; break;
                 case Kind::Movies: enabled = settings.movies; break;

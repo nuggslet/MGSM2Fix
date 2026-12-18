@@ -1,28 +1,23 @@
 Integral English text - Master Collection build (collection variant)
 
 Copy the mods folder into your MGS1 game folder. The generated inventory at
-the end of this README lists the exact files. Include all .ppf.json companions.
-Both grenade layouts are included; MGSM2Fix selects the matching language.
-Replace the previous package as a complete set, removing its files using its
-SHA256SUMS manifest first. Retain unrelated mods and your settings. Do not mix
+the end of this README lists the exact files. Replace the previous package as
+a complete set, removing its files using its SHA256SUMS manifest first
+(including any loose .ppf and .ppf.json files an older build put in
+mods\INTEGRAL\VR-DISK). Retain unrelated mods and your settings. Do not mix
 collection/raw variants or older experimental patches such as en_menu3.
 
-This package requires MGSM2Fix 4.0 or later with EnglishText = true.
-It does not include MGSM2Fix itself. Set IntegralEnglish = true for story discs and
-IntegralVREnglish = true for VR. These controls are in [Patches].
-
-To combine this package with other MGS 1 mods, set Enabled = true in
-[Ketchup]. The ten story English PPFs form one ordered mod, while other mods
-remain independently conflict-checked. Keep the full
-English set and its filenames; do not also install a precombined export.
+This package requires MGSM2Fix 4.0.5 or later with Enabled = true in
+[Ketchup]. It does not include MGSM2Fix itself. Each story disc folder and the
+VR disc folder get an integral-english folder (a Ketchup mod package), and
+installing them selects English text for new games; the in-game language
+option can still change it. To turn the translation off, remove those folders.
 Keep your established DisableRAM, DisableCDROM and DisableFont settings when
 replacing another translation. The English patches do not themselves require
 changing these settings.
 
-Package builds put an integral-english folder (a Ketchup mod package) in each
-story disc folder instead of the ten PPFs. Those need MGSM2Fix 4.0.3 or later
-with Enabled = true in [Ketchup]; IntegralEnglish still turns them off. The VR
-disc uses PPFs either way.
+Builds made with --format ppf put the English PPFs in the same folders
+instead. Those don't select English text; choose it in the game's options.
 
 This is the collection variant: four brightness-help lines, KEY CONFIG handed to
 the collection's Control Settings panel, and no en_menu3 (the collection patches
@@ -78,15 +73,13 @@ Uninstall: remove this package's mods files listed in SHA256SUMS.txt, including
 JSON companions. Leave unrelated mods and saves alone.
 SHA256SUMS.txt and build-report.json identify the packaged build and validation.
 
-OPTIONAL PATCH CONTROLS (current branch)
-[Patches] IntegralEnglish and IntegralVREnglish enable the installed
-story/VR English sets independently. EnglishText selects Integral's own language
-bit separately. Copy the VR mission PPF's .json companion too; it is part of this
-package. Missing/stale companions are reported in MGSM2Fix.log and the affected
-VR English mission patch is skipped, rather than guessing where its grenade digits moved.
-GrenadeDelayFix controls the grenade briefing numeral and its corrected texture.
-False restores 5 in English as well as Japanese.
-This package includes both grenade texture/text variants and their companions.
-Other VR English screens remain active if the mission companion is invalid. Restart after INI changes.
+OPTIONAL PATCH CONTROLS
+[Patches] GrenadeDelayFix (default true) corrects the VR grenade decal from 5
+to 4 seconds. The VR disc folder has two packages for it:
+integral-vr-grenade-fix-english, used with this translation, and
+integral-vr-grenade-fix, used for the Japanese text when the translation isn't
+installed. MGSM2Fix picks the matching one. With GrenadeDelayFix = false the
+decal reads 5 again; the English briefings keep USA's text, which says 4.
+Restart after INI changes.
 UnlockVRMissions, UnlockVRExtras, UnlockVRMovies and UnlockTitleBonuses default
 false and gate separately installed test-aid PPFs. They are not in this package.

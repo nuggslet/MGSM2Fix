@@ -576,6 +576,7 @@ the 64-bit game. Only one text mod can be enabled at a time.
   "name": "My Translation (HD text)",
   "assets": "assets",
   "mgs1_text": {
+    "text_track": "japanese",
     "resident_glyphs": { "first": 5461, "count": 800 },
     "hd_advances": [ { "glyph": 69, "from": 8, "to": 7 } ],
     "glyph_banks": [
@@ -598,6 +599,13 @@ the 64-bit game. Only one text mod can be enabled at a time.
 Every part is optional. Numbers may be written as numbers or `"0x"` hex
 strings.
 
+- `text_track`: which of Integral's two text languages new games start with:
+  `"english"` for a translation that replaces the English text, or
+  `"japanese"` for one that replaces the Japanese text. It's held while the
+  title screen sets up, and the in-game language option can still change it.
+  Leave it out to keep the game's own choice. This is the only part that may
+  also go in a disc folder's package (a disc translation can use it without
+  the rest of the section); if you do, declare the same value on every disc.
 - `resident_glyphs`: the game keeps a small table of commonly used glyphs in
   memory. With a larger font, the mod's resident glyphs `0..count-1` are drawn
   from font glyphs `first..first+count-1` instead. The mod must also replace

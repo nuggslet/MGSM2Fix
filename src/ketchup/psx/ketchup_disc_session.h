@@ -64,6 +64,17 @@ namespace Ketchup
             preparation.reset();
         }
 
+        // The emulator is re-initializing and will set up its disc again. Drop
+        // boot RAM and change checks, but keep CD buffers for the manager's lifetime.
+        void Retire()
+        {
+            Reject();
+            packagePrepared = false;
+            baselineInvalidated = false;
+            preparedHighp.reset();
+            composedRam.clear();
+        }
+
         void Publish(SectorPlan output, std::vector<Ketchup_RamPatch> ram, std::optional<bool> highp)
         {
             if (!preparation || preparation->Rejected()) {

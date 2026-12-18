@@ -1,6 +1,6 @@
 // Native tests exercise the SAME planner Ketchup calls, without starting MGS1.
 // Optional argument: a directory of real VR PPFs and JSON companions. Emit all
-// four English/grenade plans for verify_patch_options.py to apply to the discs.
+// four language/grenade plans for verify_patch_options.py to apply to the discs.
 #include "../../src/games/mgs1/mgs1_patch_options.h"
 #include "../../src/m2fix/patch_range.h"
 #include "../../src/m2fix/ram_patch.h"
@@ -45,10 +45,10 @@ void synthetic_checks() {
     require(!has(missing, MissionFile) && has(missing, "INTEGRAL_vr_en_items.ppf"), "missing companion preserves unrelated English screens");
     nlohmann::json meta{{"schema", 1}, {"fingerprint", fingerprint(data)}, {"grenade_digits", offsets}};
     std::ofstream(mission.string() + ".json") << meta;
-    for (bool english : {false, true}) for (bool grenade : {false, true}) {
-        Settings config; config.vrEnglish = english; config.grenade = grenade;
+    for (bool grenade : {false, true}) {
+        Settings config; config.grenade = grenade;
         auto plan = prepare(dir, 99, "VR-DISK", 0, config);
-        require(has(plan, MissionFile) == english, "synthetic English selection");
+        require(has(plan, MissionFile), "synthetic English mission kept");
         for (const auto &patch : plan.patches) if (patch.path == mission) {
             require(patch.overrides.size() == 5, "synthetic five digit overrides");
             for (auto [at, value] : patch.overrides) require(value == (grenade ? '4' : '5'), "synthetic grenade selection");
@@ -71,12 +71,17 @@ void synthetic_checks() {
     const auto storyPlan = prepare(dir, 99, "INTEGRAL", 0, Settings{});
     for (const auto &patch : storyPlan.patches)
         require(patch.group.empty(), "option selection does not infer ordered groups from filenames");
-    require(storyPlan.disabledPackages.empty(), "English package kept by default");
-    Settings noEnglish; noEnglish.english = false;
-    require(prepare(dir, 99, "INTEGRAL", 1, noEnglish).disabledPackages.contains("integral-english"),
-            "IntegralEnglish = false disables the English package");
-    require(prepare(dir, 99, "VR-DISK", 0, noEnglish).disabledPackages.empty(),
-            "IntegralEnglish leaves VR packages alone");
+    require(has(storyPlan, "INTEGRAL_disc1_en_menu.ppf"), "story English PPFs are ordinary mods");
+    require(storyPlan.disabledPackages.empty(), "story packages are never switched off");
+    const std::set<std::string> english{EnglishPackage};
+    const auto japanese = prepare(dir, 99, "VR-DISK", 0, Settings{}).disabledPackages;
+    require(japanese.size() == 1 && japanese.contains(GrenadePackageEN), "Japanese VR uses the Japanese grenade fix");
+    const auto translated = prepare(dir, 99, "VR-DISK", 0, Settings{}, english).disabledPackages;
+    require(translated.size() == 1 && translated.contains(GrenadePackageJP), "Integral English uses the English grenade fix");
+    Settings off; off.grenade = false;
+    const auto none = prepare(dir, 99, "VR-DISK", 0, off, english).disabledPackages;
+    require(none.size() == 2 && none.contains(GrenadePackageJP) && none.contains(GrenadePackageEN),
+            "GrenadeDelayFix = false switches off both grenade packages");
 }
 
 int main(int argc, char **argv)
@@ -84,11 +89,9 @@ int main(int argc, char **argv)
     try {
         synthetic_checks();
         Settings defaults;
-        require(defaults.english && defaults.vrEnglish && defaults.grenade, "fix defaults");
+        require(defaults.grenade, "fix defaults");
         require(!defaults.missions && !defaults.extras && !defaults.movies && !defaults.titleBonuses, "unlock defaults");
-        require(classify(99, "INTEGRAL", 0, "INTEGRAL_disc1_en_items.ppf") == Kind::English, "disc 1 English");
-        require(classify(99, "INTEGRAL", 1, "INTEGRAL_disc2_en_abst.ppf") == Kind::English, "disc 2 English");
-        require(classify(99, "INTEGRAL", 0, "INTEGRAL_disc2_en_abst.ppf") == Kind::Other, "wrong disc untouched");
+        require(classify(99, "INTEGRAL", 0, "INTEGRAL_disc1_en_items.ppf") == Kind::Other, "story English untouched");
         require(classify(981, "USA", 0, "INTEGRAL_disc1_en_items.ppf") == Kind::Other, "wrong title untouched");
         require(classify(99, "VR-DISK", 0, "INTEGRAL_vr_en_memcard.ppf") == Kind::VREnglish, "VR English family");
         require(classify(99, "VR-DISK", 0, "INTEGRAL_VR_EN_MISSIONS.PPF") == Kind::VREnglish, "case-insensitive name");
@@ -105,11 +108,20 @@ int main(int argc, char **argv)
         require(fingerprint({'h','e','l','l','o'}) == "a430d84680aabd0b", "FNV known vector");
         if (argc == 1) { std::cout << "patch option unit checks passed\n"; return 0; }
         nlohmann::json output = nlohmann::json::array();
+        // Japanese plans come from a copy of the staging directory without the English set.
+        const auto japaneseMods = std::filesystem::temp_directory_path() / "mgsm2fix_patch_options_japanese";
+        std::filesystem::remove_all(japaneseMods);
+        std::filesystem::create_directories(japaneseMods);
+        for (const auto &entry : std::filesystem::directory_iterator(argv[1])) {
+            if (entry.is_regular_file() && classify(99, "VR-DISK", 0, entry.path().filename().string()) != Kind::VREnglish
+                && lower(entry.path().filename().string()) != lower(std::string(MissionFile) + ".json")) {
+                std::filesystem::copy_file(entry.path(), japaneseMods / entry.path().filename());
+            }
+        }
         for (bool english : {false, true}) for (bool grenade : {false, true}) {
             Settings config;
-            config.vrEnglish = english;
             config.grenade = grenade;
-            const auto plan = prepare(argv[1], 99, "VR-DISK", 0, config);
+            const auto plan = prepare(english ? std::filesystem::path(argv[1]) : japaneseMods, 99, "VR-DISK", 0, config);
             nlohmann::json patches = nlohmann::json::array();
             bool hasMission = false;
             unsigned addons = 0;
@@ -137,7 +149,7 @@ int main(int argc, char **argv)
         // Every unlock can independently select its corresponding installed aid.
         for (unsigned mask = 0; mask < 8; ++mask) {
             Settings config;
-            config.vrEnglish = config.grenade = false;
+            config.grenade = false;
             config.missions = (mask & 1) != 0; config.extras = (mask & 2) != 0; config.movies = (mask & 4) != 0;
             unsigned seen = 0;
             for (const auto &patch : prepare(argv[1], 99, "VR-DISK", 0, config).patches) {
@@ -166,17 +178,17 @@ int main(int argc, char **argv)
             const std::string version = title == 99 ? "INTEGRAL" : "USA";
             for (bool enabled : {false, true}) {
                 Settings config;
-                config.english = config.titleBonuses = config.missions = enabled;
+                config.titleBonuses = config.missions = enabled;
                 unsigned controlled = 0;
                 bool unrelated = false;
                 for (const auto &patch : prepare(fixtures, title, version, disk, config).patches) {
                     const auto name = patch.path.filename().string();
                     const auto kind = classify(title, version, disk, name);
-                    if (kind == Kind::English || kind == Kind::Title || kind == Kind::Missions) ++controlled;
+                    if (kind == Kind::Title || kind == Kind::Missions) ++controlled;
                     if (name == "unrelated.ppf") unrelated = true;
                 }
                 require(unrelated, "unrelated mods always retained");
-                require(controlled == (enabled ? (title == 99 ? 2u : 1u) : 0u), "main-disc and USA switches");
+                require(controlled == (enabled ? 1u : 0u), "main-disc and USA switches");
             }
         }
         const auto negative = fixtures / "invalid_companion";

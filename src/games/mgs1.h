@@ -222,7 +222,8 @@ public:
     }
 
     virtual Ketchup_PatchPlan SQKetchupPlan(const std::filesystem::path &root,
-        const Ketchup_TitleInfo &title, const Ketchup_VersionInfo &version, const Ketchup_DiskInfo &disk) override;
+        const Ketchup_TitleInfo &title, const Ketchup_VersionInfo &version, const Ketchup_DiskInfo &disk,
+        const std::set<std::string> &packages) override;
 
     static SQInteger MGS1_EmuTask_getHeight(HSQUIRRELVM<Squirk::Standard> v)
     {

@@ -92,6 +92,15 @@ int main()
             "Unknown style or code expanded");
 
         auto section = Section();
+        Require(!text.englishTrack && text.Draws(), "Text track defaults to unset");
+        section["text_track"] = "japanese";
+        Require(Parse(section).englishTrack == false, "Japanese text track lost");
+        section["text_track"] = "english";
+        Require(Parse(section).englishTrack == true, "English text track lost");
+        Require(!Parse(Json { { "text_track", "english" } }).Draws(), "A language-only section draws text");
+        section["text_track"] = "chinese";
+        Reject(section, "Unknown text track accepted");
+        section = Section();
         section["extra"] = 1;
         Reject(section, "Unknown field accepted");
         section = Section();

@@ -166,13 +166,13 @@ Japanese-only version bundled as MGS1's Integral DLC). Nothing is translated —
 every string is copied verbatim from the USA disc, and Integral-only material
 with no English counterpart stays Japanese.
 
-It ships as Ketchup PPF3 mods, built from your own game data rather than
+It ships as Ketchup mod packages, built from your own game data rather than
 distributed here - the tooling and instructions are in the source repository,
 under [`tools/integral-english/`](tools/integral-english/README.md).
-With the package's `mods` folder in place, `IntegralEnglish`,
-`IntegralVREnglish` and `GrenadeDelayFix` in **MGSM2Fix.ini** enable it;
-`EnglishText` selects Integral's own subtitle language, which is a separate
-setting.
+With the packages in the `mods` folder and `[Ketchup] Enabled = true`, the
+translation is on and new games start with English text; the in-game language
+option can still change it. `GrenadeDelayFix` in **MGSM2Fix.ini** corrects the
+VR grenade decal.
 
 ### Patched PlayStation disc images
 The same port can also produce an English Integral disc image for real

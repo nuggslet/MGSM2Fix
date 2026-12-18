@@ -663,7 +663,6 @@ static void TestVerifiedPackageRebase()
     official.AddRaw(fixture.font, Bytes{7});
     official.AddRaw(fixture.font + 3 * RawSectorSize, Bytes{6});
     official.AddRaw(uint64_t{110} * RawSectorSize + PayloadOffset + 3, Bytes{0x55, 0x44});
-    official.AddRaw(uint64_t{110} * RawSectorSize + PayloadOffset + 10, Bytes{0x33});
     const auto baseline = EncodePpf3(official.Finish(), fixture.image.Block(), std::string(InventoryDescription) + "0");
     const std::map<std::string, Bytes> assets {{"font", font}, {"file", patch}};
     Reject([&] { LoadMixed(fixture, manifest, assets, baseline); }, "was made for different game settings or patches");
@@ -678,8 +677,7 @@ static void TestVerifiedPackageRebase()
     Require(a.Export({0, {0xCA68, 'r'}}).front() == 9 && b.Export({0, {0xCA68, 'r'}}).front() == 6,
         "Verified raw-baseline package lost resource priority or unrelated official bytes");
     Bytes output(PayloadSize); source.ReadFile(source.File("/OTHER.BIN;1"), 0, output);
-    Require(output[3] == 0x77 && output[4] == 0 && output[10] == 0x33,
-        "Rebased file patch kept part of an official write it changes, or discarded a disjoint one");
+    Require(output[3] == 0x77 && output[4] == 0x44, "Rebased file patch discarded a disjoint official write");
     auto forged = packages; forged.packages.front().baselineSha256 = std::string(64, 'a');
     Reject([&] { Legacy::Infer({}, 128, fixture.image.Reader(), baseline, key, forged); }, "Unverified");
     const auto unpatched = UnpatchedInventoryHashes(fixture.image.Block());

@@ -607,6 +607,18 @@ bool KetchupNative::RecordOfficialRam(Ketchup::OfficialRamSnapshot snapshot)
     return change == Change::Scope;
 }
 
+void KetchupNative::RetireForReinit()
+{
+    std::lock_guard lock(Mutex);
+    if (Disc && (Disc->packagePrepared || Disc->Pending())) {
+        spdlog::debug("[Ketchup] Retired mods for {} while the emulator re-initializes.", Disc->ramScope);
+    }
+    if (Disc) {
+        Disc->Retire();
+    }
+    OfficialRam.reset();
+}
+
 std::optional<Ketchup::SectorPlan> KetchupNative::PrepareOfficialRam(uint64_t ramBase, uint64_t ramRange)
 {
     std::lock_guard lock(Mutex);

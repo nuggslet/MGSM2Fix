@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -11,6 +12,8 @@ namespace MGS1TextMods
 {
     void BeginGame(std::span<const std::filesystem::path> folders, unsigned title, const std::string & version);
     void EndGame();
+    // The text language the running mod selects (true for English), if it selects one.
+    std::optional<bool> TextTrack();
     // Called as the game registers each HD font file; applies the resident glyph bank once both fit.
     void RegisterFont(unsigned type, size_t bytes);
     // At the guest's low-resolution glyph calls, points the rasterizer at a custom glyph.

@@ -37,6 +37,8 @@ namespace
     std::mutex Mutex;
     std::vector<std::unique_ptr<const Active>> Activations;
     std::atomic<const Active *> Current = nullptr;
+    // 1 English, 0 Japanese, -1 when no mod chooses Integral's text language.
+    std::atomic<int> Track = -1;
     size_t KanjiGlyphs = 0;
     int GameDepth = 0;
 
@@ -205,16 +207,23 @@ namespace MGS1TextMods
                     + " and " + packages[1].id + " both are");
             }
             const auto & package = packages.front();
+            auto parsed = Text::Parse(*package.mgs1Text, package.directory / L"ketchup.json",
+                [](const std::filesystem::path & path) {
+                    return Ketchup::Packages::ReadBytes(path, Text::GlyphLimit * Text::HDGlyphBytes);
+                });
+            if (parsed.englishTrack) {
+                Track = *parsed.englishTrack;
+                spdlog::info("[Ketchup] [Text] {} selects {} text; the in-game language option can still change it.",
+                    Ketchup::Packages::Describe(package), *parsed.englishTrack ? "English" : "Japanese");
+            }
+            if (!parsed.Draws()) {
+                return;
+            }
 #ifdef _WIN64
             if (!Install()) {
                 return;
             }
-            auto active = std::make_unique<Active>(Active {
-                Text::Parse(*package.mgs1Text, package.directory / L"ketchup.json",
-                    [](const std::filesystem::path & path) {
-                        return Ketchup::Packages::ReadBytes(path, Text::GlyphLimit * Text::HDGlyphBytes);
-                    }),
-                release });
+            auto active = std::make_unique<Active>(Active { std::move(parsed), release });
             const auto & text = active->text;
             Current = active.get();
             Activations.push_back(std::move(active));
@@ -237,12 +246,19 @@ namespace MGS1TextMods
         if (!GameDepth || --GameDepth) {
             return;
         }
+        Track = -1;
         if (Current.exchange(nullptr)) {
             spdlog::info("[Ketchup] [Text] Text mod switched off.");
         }
 #ifdef _WIN64
         RestoreBank();
 #endif
+    }
+
+    std::optional<bool> TextTrack()
+    {
+        const auto track = Track.load();
+        return track < 0 ? std::nullopt : std::optional(track != 0);
     }
 
     void RegisterFont(unsigned type, size_t bytes)

@@ -141,17 +141,10 @@ See the [legacy import details](dev/Ketchup-v2-verification.md#legacy-xdelta-and
 Mods are applied in the order **official patches → built-in fixes → user mods**.
 Ordered PPF families are identified by `ketchup-legacy.json` manifests, not
 file names; older English translation bundles need matching manifests beside
-their PPFs when upgrading. A package with the ID `integral-english` is
-also skipped when `[Patches] IntegralEnglish = false`, together with any
-package that requires it. Official RAM patches are folded into the same
+their PPFs when upgrading. Official RAM patches are folded into the same
 baseline, and the combined boot RAM writes are reapplied whenever the game
 resets its RAM. Unknown RAM ranges or mismatched allocations reject the mod;
-MIPS code is not relocated. When a package made for the unpatched disc is
-rebased onto the official patches, official changes to any STAGE.DIR resource
-it changes are dropped, and so is any official write to another file that
-overlaps the package's changes. Official fixes are never partly mixed into a
-mod's text or data.
-Restart the game after changing mods or patch
+MIPS code is not relocated. Restart the game after changing mods or patch
 settings. See the [regional scope and developer notes](dev/Ketchup-v2-verification.md#current-regional-and-official-patch-scope-2026-10-26).
 
 ## Translation mods and the HD font

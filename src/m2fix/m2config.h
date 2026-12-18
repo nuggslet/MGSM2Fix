@@ -93,14 +93,11 @@ public:
     static inline bool bLauncherStartGame;
     static inline bool bGameStageSelect;
     static inline std::string sGameStageSelect;   // the menu stage to open: "select", or select1..4 / selectd
-    static inline bool bGameEnglishText;
     static inline bool bCheatsUnlockBriefing;
     static inline bool bCheatsUnlockVRMissions = false;
     static inline bool bCheatsUnlockVRExtras = false;
     static inline bool bCheatsUnlockVRMovies = false;
     static inline bool bCheatsUnlockTitleBonuses = false;
-    static inline bool bPatchesIntegralEnglish = true;
-    static inline bool bPatchesIntegralVREnglish = true;
     static inline bool bPatchesGrenadeDelay = true;
     static inline std::vector<int> vCheatsGiveItems;
     static inline std::vector<int> vCheatsGiveWeapons;

@@ -26,8 +26,10 @@ public:
 	// Patches the fix writes to the disc image itself, alongside the mods
 	// folder's PPFs. Keyed by title, version and disk; see Ketchup_DiskPatch.
 	virtual std::vector<Ketchup_DiskPatch> *SQKetchupPatches() { return nullptr; }
+	// `packages` are the ids of the ketchup.json packages found in `root`.
 	virtual Ketchup_PatchPlan SQKetchupPlan(const std::filesystem::path &root,
-		const Ketchup_TitleInfo &title, const Ketchup_VersionInfo &version, const Ketchup_DiskInfo &disk)
+		const Ketchup_TitleInfo &title, const Ketchup_VersionInfo &version, const Ketchup_DiskInfo &disk,
+		const std::set<std::string> &packages)
 	{
 		Ketchup_PatchPlan plan;
 		for (const auto &entry : std::filesystem::directory_iterator(root)) {

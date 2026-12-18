@@ -7,17 +7,18 @@ user's game data; the source checkout does not contain ready-to-install PPFs.
 
 ## Install the collection version
 
-1. Obtain MGSM2Fix 4.0 or later, and the matching
-   `Integral-English-collection.zip`. The patch ZIP is never
+1. Obtain MGSM2Fix 4.0.5 or later, and the matching
+   `Integral-English-collection-package.zip`. The patch ZIP is never
    distributed — build it from your own game data with [BUILDING.md](BUILDING.md).
 2. Install the ASI loader and the ASI as described in the root
    [installation instructions](../../README.md#installation).
-3. Extract the patch ZIP's `mods` folder into the Master Collection MGS1 folder.
-   Include every `.ppf.json` companion. The package contains both grenade
-   texture/text layouts; the loader selects the appropriate one automatically.
-4. Keep `EnglishText`, `IntegralEnglish`, `IntegralVREnglish`, and
-   `GrenadeDelayFix` enabled for the default English experience. Keep
-   `DisableRAM` and `DisableCDROM` false. Restart after changing patch controls.
+3. Extract the patch ZIP's `mods` folder into the Master Collection MGS1 folder,
+   and set `[Ketchup] Enabled = true`. Each story disc and the VR disc get an
+   `integral-english` package, and the VR disc also gets both grenade-fix
+   packages; the loader picks the one that matches the text.
+4. New games start with English text; the in-game language option can still
+   change it. Keep `DisableRAM` and `DisableCDROM` false. Restart after changing
+   patch controls.
 
 The package's README and SHA256SUMS identify its exact contents. Use one complete
 build per disc. Before upgrading, remove the previous package's files using its
@@ -30,10 +31,8 @@ or removing these text patches does not require deleting saves.
 
 | Control | Effect |
 |---|---|
-| `EnglishText` | Select Integral's existing English language option; separate from PPF selection |
 | `DisableFont` | Select guest bitmap fonts when true; retain packed-bitmap widths when official width-only edits are incompatible |
-| `IntegralEnglish` / `IntegralVREnglish` | Enable installed story / VR English assets |
-| `GrenadeDelayFix` | Correct the displayed delay in briefings and the grenade decal; does not alter gameplay timing |
+| `GrenadeDelayFix` | Correct the VR grenade decal (and, for Japanese text or older PPF builds, the briefings); does not alter gameplay timing |
 | `BrightnessText` | USA story-disc brightness help: `fixed`, `original`, or `collection`; Integral uses its own English option patch |
 | Unlock controls | Optional test aids, off by default; their assets are not part of the English package |
 

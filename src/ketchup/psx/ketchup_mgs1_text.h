@@ -64,9 +64,17 @@ namespace Ketchup::MGS1Text
         // advances[glyph][from] = to, or 0 when unchanged.
         std::array<std::array<uint8_t, 16>, 112> advances {};
         bool hasAdvances = false;
+        // Integral's text language to select at startup: true for English, false for Japanese, unset to leave it.
+        std::optional<bool> englishTrack;
         std::vector<Glyph> glyphs;
         std::map<unsigned, unsigned> glyphIndices;
         std::map<unsigned, DynamicCode> codes;
+
+        // Whether the mod changes how text is drawn, rather than only choosing the language.
+        bool Draws() const
+        {
+            return resident || hasAdvances || !glyphs.empty() || !codes.empty();
+        }
 
         std::optional<unsigned> GlyphIndex(unsigned code) const
         {
@@ -157,8 +165,16 @@ namespace Ketchup::MGS1Text
     Text Parse(const Json & section, const std::filesystem::path & manifest, Read read)
     {
         using Packages::JsonFields;
-        JsonFields(section, {}, { "resident_glyphs", "hd_advances", "glyph_banks", "dynamic_codes" }, "\"mgs1_text\"");
+        JsonFields(section, {}, { "text_track", "resident_glyphs", "hd_advances", "glyph_banks", "dynamic_codes" },
+            "\"mgs1_text\"");
         Text text;
+        if (section.contains("text_track")) {
+            const auto & track = section.at("text_track");
+            if (track != "japanese" && track != "english") {
+                throw std::invalid_argument("mgs1_text.text_track must be \"japanese\" or \"english\"");
+            }
+            text.englishTrack = track == "english";
+        }
         const auto list = [&](const char *field, size_t limit) -> const Json & {
             static const Json empty = Json::array();
             if (!section.contains(field)) {

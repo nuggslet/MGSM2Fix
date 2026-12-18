@@ -4,7 +4,7 @@ Nine families: the eight of 2026-09-04 plus en_abst (the MISSION LOG, added
 2026-09-05), whose overlay abst.bin is compiled alongside option.bin and
 preope.bin.
 
-Usage: py rebuild.py --output D:/mgsbuild/repro1 [--compare-deployed] [--format ppf|package]
+Usage: py rebuild.py --output D:/mgsbuild/repro1 [--compare-deployed] [--format package|ppf]
 Requires the local decomp Git repository, PSYQ SDK, and installed collection.
 The output directory must not exist. It retains inputs, logs and build hashes.
 """
@@ -13,6 +13,7 @@ import argparse
 import importlib.metadata
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -44,7 +45,17 @@ VR_EXE_HASHES = {
 # ketchup_prepare_stage selects them for --format package.
 INTEGRAL_TRACKS = ((305981, 'df9a0a66d54dd52434e4880a7ea376642f2ec43afd7049ba100514fb9dc94bea'),
                    (317087, '81165d05a12222908d22db47d084a3244ecff5578f2e5884ff26340d5ac23a63'))
+# The VR disc inside dlc_japan.bin, likewise.
+VR_TRACK = (204919, 'fb4a7eb24f5f00fc929ae6a5d6787bf69e4f339240ddfbd89265f5982198c2e9')
 PACKAGE_ID = 'integral-english'
+# MGSM2Fix's [Patches] GrenadeDelayFix picks one of these by id: the Japanese
+# one corrects the decal and the briefing digits, and the English one only the
+# decal, since this translation's briefings already give four seconds.
+GRENADE_ID = 'integral-vr-grenade-fix'
+GRENADE_EN_ID = GRENADE_ID + '-english'
+PACKAGE_INFO = dict(author='TideGear', mod_version='1.0')
+CREDIT = ('Built by tools/integral-english in MGSM2Fix; see its CREDITS.md for sources and '
+          'credits. Requires MGSM2Fix 4.0.5 or later with [Ketchup] Enabled = true.')
 BASE = '7964de7'
 EXE_HASHES = {
     'int1.exe': '4b8252b65953a02021486406cfcdca1c7670d1d1a8f3cf6e750ef6e360dc3a2f',
@@ -162,52 +173,125 @@ def find_ketchup_tool():
     return found[-1] if found else None
 
 
-def export_package(tool, container, disc, ppfs, destination, work, log):
-    """Turn one story disc's ordered PPF set into an equivalent Ketchup package.
+def export_package(tool, container, image, ppfs, group, label, metadata, work, log, keep=None):
+    """Turn one disc's ordered PPF set into an equivalent Ketchup package.
 
     The exporter reloads its own ketchup.json and refuses to finish unless the
     package rebuilds exactly the stages and files the PPFs do. The baseline is
     an unpatched inventory, which MGSM2Fix rebases onto the player's official
-    patches at load time."""
-    sectors, source = INTEGRAL_TRACKS[disc]
-    base = INTEGRAL_IMAGES[disc]
-    inventory = work/('integral-disc%d-baseline.ppf' % (disc+1))
+    patches at load time. `keep` drops exported resources it rejects, and the
+    result is loaded again on its own after the edit. Returns the package's
+    folder, under work/packages/<label>, and its report entry."""
+    base, sectors, source = image
+    inventory = work/(label+'-baseline.ppf')
     inventory.write_bytes(make_ppf([], 'Ketchup native inventory highp=1', blockcheck_of(container, base)))
     common = [tool, container, source, '-']
     where = ['--image-offset', base, '--image-sectors', sectors, '--inventory', inventory]
     legacy = [argument for path in sorted(ppfs, key=lambda path: path.name)
               for argument in ('--legacy', path)]
-    run(common + [work/('integral-disc%d-export.ppf' % (disc+1))] + where
-        + ['--export-package', destination, '--legacy-group', PACKAGE_ID] + legacy, work, None, log)
+    destination = work/'packages'/label/metadata['id']
+    run(common + [work/(label+'-export.ppf')] + where
+        + ['--export-package', destination, '--legacy-group', group] + legacy, work, None, log)
     manifest = destination/'ketchup.json'
     exported = json.loads(manifest.read_text(encoding='utf-8'))
-    metadata = dict(
-        name='Integral English',
-        author='TideGear',
-        mod_version='1.0',
-        description=('English text for the Japanese-only parts of METAL GEAR SOLID: INTEGRAL '
-                     '(disc %d): briefings, codec save messages, items, menus, options, '
-                     'Previous Operations and the mission log. Built by tools/integral-english '
-                     'in MGSM2Fix; see its CREDITS.md for sources and credits. Requires MGSM2Fix '
-                     '4.0.3 or later with [Ketchup] Enabled = true. Turn off with '
-                     '[Patches] IntegralEnglish = false.' % (disc+1)))
+    if keep:
+        exported['resources'] = [item for item in exported['resources'] if keep(item)]
+        used = {destination/item['file'] for item in exported['resources']}
+        used |= {destination/item['patch'] for item in exported.get('files', [])}
+        for path in [path for path in destination.rglob('*') if path.is_file() and path != manifest]:
+            if path not in used:
+                path.unlink()
     final = {}
     for key, value in exported.items():
-        if key == 'name':
-            final.update(name=metadata['name'], author=metadata['author'],
-                         mod_version=metadata['mod_version'])
+        if key == 'id':
+            final['id'] = metadata['id']
+        elif key == 'name':
+            final.update((field, metadata[field]) for field in ('name', 'author', 'mod_version'))
+            if 'requires' in metadata:
+                final['requires'] = metadata['requires']
         elif key == 'description':
             final['description'] = metadata['description']
         else:
             final[key] = value
+    if 'mgs1_text' in metadata:
+        final['mgs1_text'] = metadata['mgs1_text']
     manifest.write_bytes((json.dumps(final, indent=2, ensure_ascii=False)+'\n').encode('utf-8'))
-    # Load the final manifest exactly as MGSM2Fix will, after the metadata edit.
-    run(common + [work/('integral-disc%d-package.ppf' % (disc+1))] + where
-        + ['--packages', destination.parent], work, None, log)
+    # Load the final manifest exactly as MGSM2Fix will, after the edits. A
+    # package that requires another is loaded beside it by the caller instead.
+    if 'requires' not in metadata:
+        verify_packages(tool, container, image, inventory, [destination], label, work, log)
     files = sorted(path for path in destination.rglob('*') if path.is_file())
-    return dict(sha256=sha256(manifest.read_bytes()), bytes=sum(path.stat().st_size for path in files),
-                records=len(final.get('resources', [])) + len(final.get('files', [])),
-                exported_from=[path.name for path in sorted(ppfs, key=lambda path: path.name)])
+    return destination, dict(sha256=sha256(manifest.read_bytes()), bytes=sum(path.stat().st_size for path in files),
+                             records=len(final.get('resources', [])) + len(final.get('files', [])),
+                             exported_from=[path.name for path in sorted(ppfs, key=lambda path: path.name)])
+
+
+def verify_packages(tool, container, image, inventory, folders, label, work, log):
+    """Load a set of packages together, as MGSM2Fix would from one mods folder."""
+    base, sectors, source = image
+    together = work/'packages'/(label+'-loaded')
+    for folder in folders:
+        shutil.copytree(folder, together/folder.name)
+    run([tool, container, source, '-', work/(label+'-package.ppf'), '--image-offset', base,
+         '--image-sectors', sectors, '--inventory', inventory, '--packages', together], work, None, log)
+    shutil.rmtree(together)
+
+
+def export_packages(tool, container, story, vrppf, mods, vrmods, work, log, report):
+    """Export the story discs' and the VR disc's PPF sets as Ketchup packages
+    into mods/<disc> and vrmods. `story` lists each story disc's PPFs."""
+    from vrlib import INT_VR_BASE
+    print('Exporting Ketchup packages...', flush=True)
+    english = dict(id=PACKAGE_ID, name='Integral English', mgs1_text=dict(text_track='english'),
+                   **PACKAGE_INFO)
+    # The PPFs are build inputs now; only the packages ship.
+    inputs = report.setdefault('package_inputs', {})
+    for name in [name for name in report['outputs'] if name.lower().endswith('.ppf')]:
+        inputs[name] = report['outputs'].pop(name)
+    def record(name, destination, item, target):
+        report['outputs'][name] = item
+        shutil.copytree(destination, target/destination.name)
+    for disc in (0, 1):
+        ppfs = story[disc]
+        sectors, source = INTEGRAL_TRACKS[disc]
+        destination, item = export_package(
+            tool, container, (INTEGRAL_IMAGES[disc], sectors, source), ppfs,
+            PACKAGE_ID, 'integral-disc%d' % (disc+1), dict(english, description=(
+                'English text for the Japanese-only parts of METAL GEAR SOLID: INTEGRAL '
+                '(disc %d): briefings, codec save messages, items, menus, options, '
+                'Previous Operations and the mission log, and English text selected '
+                'for new games. %s' % (disc+1, CREDIT))), work, log)
+        record('INTEGRAL_disc%d %s package' % (disc+1, PACKAGE_ID), destination, item, mods/str(disc))
+    vr = (INT_VR_BASE,) + VR_TRACK
+    destination, item = export_package(
+        tool, container, vr, sorted(vrppf.glob('INTEGRAL_vr_en_*.ppf')),
+        PACKAGE_ID, 'integral-vr', dict(english, description=(
+            'English text for the Integral VR disc: mission briefings, items, menus, options, '
+            'saves and movies, and English text selected for new games. %s' % CREDIT)),
+        work, log)
+    record('INTEGRAL_vr %s package' % PACKAGE_ID, destination, item, vrmods)
+    grenade = dict(name='Integral VR grenade fix', **PACKAGE_INFO)
+    destination, item = export_package(
+        tool, container, vr, [vrppf/'INTEGRAL_vr_fix_grenade_delay.ppf'],
+        GRENADE_ID, 'integral-vr-grenade', dict(grenade, id=GRENADE_ID, description=(
+            'Corrects the grenade timer on the Integral VR disc from 5 to 4 seconds, on the '
+            'grenade decal and in the GRENADE mission briefings. Turn off with [Patches] '
+            'GrenadeDelayFix = false. %s' % CREDIT)), work, log)
+    record('INTEGRAL_vr %s package' % GRENADE_ID, destination, item, vrmods)
+    # The decal alone, for the English briefings; it is exported from the
+    # same PPF, so it is byte-for-byte the Japanese package's decal.
+    english_vr = destination.parent.parent/'integral-vr'/PACKAGE_ID
+    destination, item = export_package(
+        tool, container, vr, [vrppf/'INTEGRAL_vr_fix_grenade_delay.ppf'],
+        GRENADE_ID, 'integral-vr-grenade-english', dict(grenade, id=GRENADE_EN_ID,
+            requires=[PACKAGE_ID], description=(
+            'Corrects the grenade decal on the Integral VR disc from 5 to 4 seconds, for '
+            'Integral English, whose briefings already say 4. Turn off with [Patches] '
+            'GrenadeDelayFix = false. %s' % CREDIT)),
+        work, log, keep=lambda resource: resource['stage'] == 'selectvr')
+    verify_packages(tool, container, vr, work/'integral-vr-grenade-english-baseline.ppf',
+                    [english_vr, destination], 'integral-vr-grenade-english', work, log)
+    record('INTEGRAL_vr %s package' % GRENADE_EN_ID, destination, item, vrmods)
 
 
 def raw_tails(name, description, image_path, base, folder, substitutes, block, report):
@@ -262,10 +346,10 @@ def main():
                              'disc image: SC_KEEP_LINES 6, OPTION_MC_CONTROL_SETTINGS 0, and '
                              'en_menu3 included')
     parser.add_argument('--compare-deployed', action='store_true')
-    parser.add_argument('--format', choices=('ppf', 'package'), default='ppf',
-                        help='ppf (the default) or package: the story discs as one Ketchup '
-                             'ketchup.json package per disc instead of ten PPFs, which needs '
-                             '[Ketchup] Enabled = true. The VR disc stays PPF either way')
+    parser.add_argument('--format', choices=('ppf', 'package'),
+                        help='package (the collection default): one Ketchup ketchup.json package '
+                             'per disc, which needs [Ketchup] Enabled = true and selects English '
+                             'text for new games; or ppf, the raw default: loose PPFs')
     parser.add_argument('--ketchup-tool', type=Path,
                         help='ketchup_prepare_stage.exe for --format package (searched for '
                              'under x64 in this checkout)')
@@ -284,6 +368,8 @@ def main():
         parser.error('output must be a new directory; existing runs are never overwritten')
     if args.variant == 'raw' and args.compare_deployed:
         parser.error('--compare-deployed compares against mods/, which is the collection build')
+    if args.format is None:
+        args.format = 'ppf' if args.variant == 'raw' or args.compare_deployed else 'package'
     package = args.format == 'package'
     if package and args.variant == 'raw':
         parser.error('--format package is for the collection; a raw disc needs PPFs')
@@ -457,22 +543,25 @@ def main():
     from vrlib import INT_VR_BASE
     vrmods = dist/'mods/INTEGRAL/VR-DISK'
     vrmods.mkdir(parents=True)
+    # A package build keeps the VR PPFs as build inputs too.
+    vrppf = work/'ppf'/'vr' if package else vrmods
+    vrppf.mkdir(parents=True, exist_ok=True)
     vrblock = blockcheck_of(container,INT_VR_BASE) if raw else None
     vrimage = Disc(container,INT_VR_BASE)
     try:
         for family in VR_FAMILIES:
             name = 'INTEGRAL_vr_en_%s.ppf' % family
             built = work/name
-            data = place(vrmods/name,built.read_bytes(),vrblock)
+            data = place(vrppf/name,built.read_bytes(),vrblock)
             if family == 'missions':
                 from vr_grenade import write_mission_metadata
-                write_mission_metadata(vrmods/name, (work/'vrint_stage.dir').read_bytes(), vrimage)
+                write_mission_metadata(vrppf/name, (work/'vrint_stage.dir').read_bytes(), vrimage)
             from ppfcheck import check
-            problems,n,span,desc = check(vrmods/name)
+            problems,n,span,desc = check(vrppf/name)
             assert not problems, (name,problems)
             report['outputs'][name] = dict(sha256=sha256(data),
                                            bytes=len(data),records=n,
-                                           changed_bytes=len(effects(vrmods/name,vrimage)))
+                                           changed_bytes=len(effects(vrppf/name,vrimage)))
             if args.compare_deployed:
                 reference = game/'mods/INTEGRAL/VR-DISK'/name
                 prior, effective = effects(reference,vrimage), effects(vrmods/name,vrimage)
@@ -484,14 +573,14 @@ def main():
         if not raw:
             from vr_grenade import collection_package
             for path in collection_package((work/'vrint_stage.dir').read_bytes(),
-                                           (work/'vrus_stage.dir').read_bytes(), vrimage, vrmods):
+                                           (work/'vrus_stage.dir').read_bytes(), vrimage, vrppf):
                 problems, n, span, desc = check(path)
                 assert not problems, (path.name, problems)
                 report['outputs'][path.name] = dict(sha256=sha256(path.read_bytes()),
                     bytes=path.stat().st_size, records=n, changed_bytes=len(effects(path, vrimage)))
-            members = list(vrmods.glob('*_en_*.ppf'))
-            members.append(vrmods/'INTEGRAL_vr_fix_grenade_delay_english.ppf')
-            write_legacy_manifest(vrmods, members, 'integral-english')
+            members = list(vrppf.glob('*_en_*.ppf'))
+            members.append(vrppf/'INTEGRAL_vr_fix_grenade_delay_english.ppf')
+            write_legacy_manifest(vrppf, members, 'integral-english')
         if raw:
             # Include the standalone correction in raw packages. Use payload
             # records only: the final shared ECC pass must include every English
@@ -525,7 +614,7 @@ def main():
     # order. vr_windows now hands the whole `movie` stage to vr_movie instead
     # (vr_windows.HANDOVER), so the set is disjoint and this is absolute.
     vrwrites = {}
-    for path in sorted(vrmods.glob('*en_*.ppf')):
+    for path in sorted(vrppf.glob('*en_*.ppf')):
         for off,data in read_ppf(path):
             for k,value in enumerate(data):
                 prior = vrwrites.get(off+k)
@@ -541,14 +630,9 @@ def main():
                     assert off+k not in writes or writes[off+k][0] == value, (path.name,hex(off+k),writes[off+k][1])
                     writes[off+k] = (value,path.name)
     if package:
-        print('Exporting the story discs as Ketchup packages...', flush=True)
-        for disc in (0, 1):
-            ppfs = sorted((work/'ppf'/str(disc)).glob('*_en_*.ppf'))
-            item = export_package(args.ketchup_tool, container, disc, ppfs,
-                                  mods/str(disc)/PACKAGE_ID, work, log)
-            for name in item['exported_from']:
-                report.setdefault('package_inputs', {})[name] = report['outputs'].pop(name)
-            report['outputs']['INTEGRAL_disc%d %s package' % (disc+1, PACKAGE_ID)] = item
+        export_packages(args.ketchup_tool, container,
+                        [sorted((work/'ppf'/str(disc)).glob('*_en_*.ppf')) for disc in (0, 1)],
+                        vrppf, mods, vrmods, work, log, report)
     if args.compare_deployed:
         # `vr_en_missions` and `vr_en_movie` were repartitioned on 2026-09-07:
         # the same disc bytes, split between the two files differently. Compared
@@ -601,8 +685,8 @@ def main():
              'Decomp %s.  See SHA256SUMS.txt and build-report.json.'
              % report['base_commit'][:12], '']
     if package:
-        stamp[-1:-1] = ['Story discs: one %s Ketchup package per disc, which needs' % PACKAGE_ID,
-                        '[Ketchup] Enabled = true. The VR disc uses PPFs.']
+        stamp[-1:-1] = ['Ketchup packages: %s per disc, and %s and %s for' % (PACKAGE_ID, GRENADE_ID, GRENADE_EN_ID),
+                        'the VR disc. They need [Ketchup] Enabled = true.']
     for name in sorted(report['outputs']):
         item = report['outputs'][name]
         stamp.append('  %-38s %8d bytes  %5d records'

@@ -85,15 +85,19 @@ disabled members need not be selected. English patch ownership is checked;
 grenade addons are alternatives and must not be applied together. Raw builds do
 not emit these collection manifests.
 
-`--format package` (collection builds only) ships each story disc as one
-`integral-english` Ketchup package (`ketchup.json` plus its assets) instead of
-the ten PPFs and `ketchup-legacy.json`. Players then need `[Ketchup] Enabled =
-true`; `[Patches] IntegralEnglish = false` still turns it off. The PPFs are
-still built, under `work/ppf`, and converted with `ketchup_prepare_stage
+Collection builds default to `--format package`, which ships each story disc
+and the VR disc as an `integral-english` Ketchup package (`ketchup.json` plus
+its assets) whose `mgs1_text` section selects English text for new games. The
+VR disc also gets `integral-vr-grenade-fix` (the Japanese decal and briefing
+digits) and `integral-vr-grenade-fix-english` (the decal only, since the
+English briefings already say 4); `[Patches] GrenadeDelayFix` picks one.
+Players need MGSM2Fix 4.0.5 or later and `[Ketchup] Enabled = true`. The PPFs
+are still built, under `work/ppf`, and converted with `ketchup_prepare_stage
 --export-package`, which refuses to finish unless the package rebuilds exactly
 the same stages and files. Build the `ketchup_prepare_stage` target first, or
-pass `--ketchup-tool`. The VR disc stays PPF, and `--compare-deployed` is
-refused for package builds.
+pass `--ketchup-tool`. Pass `--format ppf` for the PPF layout described above;
+it is the default for raw builds and `--compare-deployed`, which is refused
+for package builds.
 
 Outputs are `Integral-English-<variant>.zip` (`-package` is added for package builds), `package/`, `build-report.json`,
 logs, and retained inputs. The generated package README lists the actual PPFs
@@ -134,8 +138,8 @@ another build: a stale selected-member hash rejects composition. This metadata
 migration does not require changing any PPF payload. Preserve the older package
 artifact instead of updating it in place.
 
-Use MGSM2Fix 4.0 or later with `[Ketchup] Enabled=true`,
-`EnglishText=true` and `IntegralEnglish=true`. Preserve the native
+Use MGSM2Fix 4.0.5 or later with `[Ketchup] Enabled=true`. PPF builds don't
+select English text; choose it in the game's options. Preserve the native
 DisableRAM/CDROM/Font settings of the working installation when replacing
 the third-party translation. Select only one representation of each mod, and disable the translation
 before installing English. Do not install an offline combined PPF alongside
