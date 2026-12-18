@@ -153,7 +153,7 @@ jobs:
         latest: true
         fileName: "Ultimate-ASI-Loader.zip"
     - run: Expand-Archive -LiteralPath Ultimate-ASI-Loader.zip -DestinationPath .\loader
-    - run: mv .\loader\dinput8.dll .\dist\dinput8.dll
+    - run: mv .\loader\dinput8.dll .\dist\winmm.dll
 
     - name: Add MSBuild to PATH
       uses: microsoft/setup-msbuild@v2
