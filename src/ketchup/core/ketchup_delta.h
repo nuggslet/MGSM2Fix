@@ -15,6 +15,7 @@ namespace Ketchup
     inline constexpr size_t PatchByteLimit = 256 * 1024 * 1024;
     inline constexpr uint64_t DeltaImageLimit = uint64_t { 4 } << 30;
     inline constexpr size_t DeltaBufferSize = 64 * 1024;
+    inline constexpr uint64_t DeltaMergeGap = 16;
 
     struct PatchWrite
     {
@@ -83,15 +84,24 @@ namespace Ketchup
                     while (at < part.size() && (at >= available || part[at] != original[at])) {
                         ++at;
                     }
-                    const auto count = at - start;
+                    const auto offset = position + start;
+                    auto * last = result.writes.empty() ? nullptr : &result.writes.back();
+                    const auto gap = last ? offset - (last->offset + last->bytes.size()) : 0;
+                    if (!last || gap > DeltaMergeGap) {
+                        last = nullptr;
+                    }
+                    const auto count = at - start + static_cast<size_t>(last ? gap : 0);
                     if (count > PatchByteLimit - expanded) {
                         throw std::out_of_range("Delta exceeds the 256 MiB changed-byte budget");
                     }
-                    const auto offset = position + start;
-                    if (!result.writes.empty()
-                        && result.writes.back().offset + result.writes.back().bytes.size() == offset) {
-                        result.writes.back().bytes.insert(
-                            result.writes.back().bytes.end(), part.begin() + start, part.begin() + at);
+                    if (last) {
+                        // Short unchanged gaps (e.g. shifted streams) are folded in to bound the write count.
+                        const auto size = last->bytes.size();
+                        if (gap) {
+                            last->bytes.resize(size + static_cast<size_t>(gap));
+                            source.Read(offset - gap, std::span(last->bytes).subspan(size));
+                        }
+                        last->bytes.insert(last->bytes.end(), part.begin() + start, part.begin() + at);
                     } else {
                         if (result.writes.size() >= PatchWriteLimit) {
                             throw std::out_of_range("Delta exceeds the decoded write-count budget");

@@ -161,6 +161,18 @@ static void TestBps()
     overflow.insert(overflow.end(), 12, 0);
     Little(overflow, Crc32(overflow));
     Reject([&] { DecodePatch(PatchFormat::Bps, overflow, &source); });
+    for (const auto gap : { DeltaMergeGap, DeltaMergeGap + 1 }) {
+        const Bytes base(DeltaBufferSize + 64, 0x11);
+        auto edited = base;
+        const auto first = DeltaBufferSize - 4;
+        edited[first] = 0x22;
+        edited[first + 1 + static_cast<size_t>(gap)] = 0x33;
+        const auto baseSource = Source(base);
+        const auto merged = DecodePatch(PatchFormat::Bps, LiteralBps(base, edited), &baseSource);
+        Require(Apply(base, merged) == edited && merged.writes.size() == (gap == DeltaMergeGap ? 1u : 2u)
+            && merged.writes[0].offset == first,
+            "BPS short unchanged gaps were not merged into one write");
+    }
     Bytes noops;
     Action(noops, 0, original.size());
     const auto unchanged = DecodePatch(PatchFormat::Bps, Bps(original, original, noops), &source);
