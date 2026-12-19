@@ -131,15 +131,15 @@ public:
     }
 
     template<unsigned Variant, auto Function, typename Object, typename Method>
-    bool VirtualInlineHook(Object *object, Method method, const char *label = nullptr)
+    bool VirtualInlineHook(Object *object, Method method, const char *label = nullptr, bool logSuccess = true)
     {
         using Adapter = M2VirtualInlineAdapter<Variant, Function>;
         Adapter::Owner = this;
-        return VirtualInlineHook(object, method, Adapter::Call, label);
+        return VirtualInlineHook(object, method, Adapter::Call, label, logSuccess);
     }
 
     template<typename Object, typename Method, typename Function>
-    bool VirtualInlineHook(Object *object, Method method, Function function, const char *label = nullptr)
+    bool VirtualInlineHook(Object *object, Method method, Function function, const char *label = nullptr, bool logSuccess = true)
     {
         const auto index = VirtualMethodIndex(method, label);
         if (!index) return false;
@@ -152,7 +152,7 @@ public:
                 if (label) spdlog::warn("{} hook failed: shared implementation has incompatible virtual slots.", label);
                 return false;
             }
-            if (label) spdlog::info("{} (# {}) hook succeeded (shared implementation).", label, *index);
+            if (label && logSuccess) spdlog::info("{} (# {}) hook succeeded (shared implementation).", label, *index);
             return true;
         }
         if (m_virtualInlineHooks.contains(function))
@@ -178,7 +178,7 @@ public:
             return false;
         }
         m_virtualInlineTargets.emplace(target, *index);
-        if (label) spdlog::info("{} (# {}) hook succeeded.", label, *index);
+        if (label && logSuccess) spdlog::info("{} (# {}) hook succeeded.", label, *index);
         return true;
     }
 private:

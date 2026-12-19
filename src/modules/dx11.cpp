@@ -15,7 +15,7 @@ bool DX11::HookDevice(ID3D11Device *device)
     auto &hooks = M2Hook::GetInstance();
     bool installed = true;
 #define DEVICE_HOOK(name) installed = hooks.VirtualInlineHook<0, DX11::Device::name>( \
-    device, &ID3D11Device::name, "[D3D11] ID3D11Device::" #name) && installed
+    device, &ID3D11Device::name, "[D3D11] ID3D11Device::" #name, false) && installed
     DEVICE_HOOK(CreateBuffer);
     DEVICE_HOOK(CreateTexture2D);
     DEVICE_HOOK(CreateVertexShader);
@@ -25,6 +25,7 @@ bool DX11::HookDevice(ID3D11Device *device)
     DEVICE_HOOK(CreateSamplerState);
     DEVICE_HOOK(CreateDeferredContext);
 #undef DEVICE_HOOK
+    if (installed) spdlog::info("[D3D11] Device hooks succeeded.");
     if (installed) Callbacks.DeviceCreated(device);
     return installed;
 }
@@ -35,7 +36,8 @@ bool DX11::HookContext(ID3D11DeviceContext *context, const char *label)
     auto &hooks = M2Hook::GetInstance();
     bool installed = true;
 #define CONTEXT_HOOK(name) installed = hooks.VirtualInlineHook<Variant, Context::name>( \
-    context, &ID3D11DeviceContext::name, label) && installed
+    context, &ID3D11DeviceContext::name, std::format("[D3D11] ID3D11DeviceContext::" #name " ({})", label).c_str(), false) \
+    && installed
     CONTEXT_HOOK(Map);
     CONTEXT_HOOK(Unmap);
     CONTEXT_HOOK(CopyResource);
@@ -68,10 +70,12 @@ bool DX11::HookContext(ID3D11DeviceContext *context)
 {
     Callbacks.Start();
     const bool installed = context->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED
-        ? HookContext<Deferred, 3>(context, "[D3D11] Deferred context")
+        ? HookContext<Deferred, 3>(context, "deferred")
         : HookImmediateDispatch(context, [context]<unsigned Variant>() {
-            return HookContext<Immediate, Variant>(context, "[D3D11] Immediate context");
+            return HookContext<Immediate, Variant>(context, "immediate");
         });
+    if (installed) spdlog::info("[D3D11] {} context hooks succeeded.",
+        context->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED ? "Deferred" : "Immediate");
     if (installed) Callbacks.ContextCreated(context);
     return installed;
 }
@@ -1999,7 +2003,7 @@ HRESULT WINAPI DX11::CreateDeferredContext(
     const bool first = !DeferredContext;
     if (first) DeferredContext = pDeferredContext;
     if (!(first ? HookContext(pDeferredContext)
-        : HookContext<Deferred, 3>(pDeferredContext, "[D3D11] Deferred context"))) {
+        : HookContext<Deferred, 3>(pDeferredContext, "deferred"))) {
         spdlog::critical("[D3D11] Could not hook a deferred graphics context; the game cannot continue. Please report this with your log.");
         std::terminate();
     }
