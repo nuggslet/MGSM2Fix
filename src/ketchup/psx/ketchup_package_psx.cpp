@@ -39,7 +39,8 @@ namespace Ketchup::Packages
                     throw std::invalid_argument("Package PPF source block mismatch: " + package.id);
                 }
                 for (const auto & write : decoded.writes) {
-                    current.AddRaw(write.offset, write.bytes);
+                    ForEachChange(decoded, write, source,
+                        [&](uint64_t offset, std::span<const unsigned char> bytes) { current.AddRaw(offset, bytes); });
                 }
             }
             const auto plan = current.Finish();
@@ -152,7 +153,7 @@ namespace Ketchup::Packages
                 };
                 SectorBuilder relativeWrites;
                 for (const auto & write : decoded.writes) {
-                    publish(write.offset, write.bytes);
+                    ForEachChange(decoded, write, input, publish);
                     if (!edit.writeRanges.empty()) {
                         relativeWrites.AddRaw(write.offset, write.bytes);
                     }

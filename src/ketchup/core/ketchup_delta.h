@@ -2,9 +2,11 @@
 
 #include "ketchup_checksum.h"
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <limits>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -29,6 +31,7 @@ namespace Ketchup
         std::vector<unsigned char> blockCheck;
         std::optional<uint64_t> targetSize;
         bool rawImage = true;
+        bool mergedGaps = false;
     };
 
     struct PatchSource
@@ -95,7 +98,8 @@ namespace Ketchup
                         throw std::out_of_range("Delta exceeds the 256 MiB changed-byte budget");
                     }
                     if (last) {
-                        // Short unchanged gaps (e.g. shifted streams) are folded in to bound the write count.
+                        // Short unchanged gaps (e.g. shifted streams) are folded in to bound the write count;
+                        // ForEachChange drops them again when the writes are published.
                         const auto size = last->bytes.size();
                         if (gap) {
                             last->bytes.resize(size + static_cast<size_t>(gap));
@@ -140,6 +144,7 @@ namespace Ketchup
         DecodedPatch Finish()
         {
             result.targetSize = position;
+            result.mergedGaps = true;
             return std::move(result);
         }
 
@@ -151,6 +156,38 @@ namespace Ketchup
         uint64_t limit;
         size_t expanded = 0;
     };
+
+    // Delta writes can carry short unchanged gaps (see DeltaMergeGap). Those bytes must not land on top of
+    // official patches or other packages, so consumers publish only the bytes that differ from the source.
+    template<class Publish>
+    void ForEachChange(
+        const DecodedPatch & patch, const PatchWrite & write, const PatchSource & source, Publish && publish)
+    {
+        if (!patch.mergedGaps || !source.read || write.offset >= source.size) {
+            publish(write.offset, std::span<const unsigned char>(write.bytes));
+            return;
+        }
+        std::array<unsigned char, DeltaBufferSize> original;
+        const auto covered = static_cast<size_t>((std::min)(uint64_t { write.bytes.size() }, source.size - write.offset));
+        size_t start = 0;
+        bool changed = false;
+        for (size_t at = 0; at < write.bytes.size(); ++at) {
+            if (at < covered && at % DeltaBufferSize == 0) {
+                source.Read(write.offset + at,
+                    std::span(original).first((std::min)(covered - at, DeltaBufferSize)));
+            }
+            const bool differs = at >= covered || write.bytes[at] != original[at % DeltaBufferSize];
+            if (differs && !changed) {
+                start = at;
+            } else if (!differs && changed) {
+                publish(write.offset + start, std::span(write.bytes).subspan(start, at - start));
+            }
+            changed = differs;
+        }
+        if (changed) {
+            publish(write.offset + start, std::span(write.bytes).subspan(start));
+        }
+    }
 
     DecodedPatch DecodeXdelta(std::span<const unsigned char> bytes, const PatchSource & source,
         std::optional<uint64_t> expectedSize, uint64_t targetLimit = DeltaImageLimit);

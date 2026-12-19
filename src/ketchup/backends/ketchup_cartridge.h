@@ -108,9 +108,11 @@ namespace Ketchup::CartridgePatches
                 current.resize(static_cast<size_t>(size));
                 touched.resize(current.size());
                 for (const auto & write : decoded.writes) {
-                    const auto offset = static_cast<size_t>(write.offset);
-                    std::copy(write.bytes.begin(), write.bytes.end(), current.begin() + offset);
-                    std::fill_n(touched.begin() + offset, write.bytes.size(), true);
+                    ForEachChange(decoded, write, source, [&](uint64_t at, std::span<const unsigned char> bytes) {
+                        const auto offset = static_cast<size_t>(at);
+                        std::copy(bytes.begin(), bytes.end(), current.begin() + offset);
+                        std::fill_n(touched.begin() + offset, bytes.size(), true);
+                    });
                 }
             }
             output.resize(current.size());

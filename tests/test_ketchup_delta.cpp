@@ -172,6 +172,15 @@ static void TestBps()
         Require(Apply(base, merged) == edited && merged.writes.size() == (gap == DeltaMergeGap ? 1u : 2u)
             && merged.writes[0].offset == first,
             "BPS short unchanged gaps were not merged into one write");
+        std::vector<std::pair<uint64_t, Bytes>> changes;
+        for (const auto & write : merged.writes) {
+            ForEachChange(merged, write, baseSource, [&](uint64_t offset, std::span<const unsigned char> bytes) {
+                changes.push_back({ offset, Bytes(bytes.begin(), bytes.end()) });
+            });
+        }
+        Require(changes.size() == 2 && changes[0] == std::pair { uint64_t { first }, Bytes { 0x22 } }
+                && changes[1] == std::pair { uint64_t { first + 1 + gap }, Bytes { 0x33 } },
+            "Merged unchanged gap bytes were published as changes");
     }
     Bytes noops;
     Action(noops, 0, original.size());

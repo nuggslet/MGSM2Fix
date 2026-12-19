@@ -197,20 +197,50 @@ namespace Ketchup::Legacy
             return output.Finish();
         }
 
-        Bytes FilePatch(const SectorPlan & plan)
+        // Short gaps are filled from the effective file (so they rewrite its current bytes) to keep dense
+        // deltas within the IPS32 record budget.
+        template<class Read>
+        Bytes FilePatch(const SectorPlan & plan, Read && read)
         {
+            constexpr size_t RecordLimit = 65535;
             Bytes patch { 'I', 'P', 'S', '3', '2' };
-            plan.ForEachWrite([&](uint64_t offset, auto bytes) {
-                if (offset == 0x45454F46 || bytes.size() > 65535) {
+            uint64_t start = 0;
+            Bytes record;
+            const auto flush = [&] {
+                if (record.empty()) {
+                    return;
+                }
+                if (start == 0x45454F46) {
                     throw std::out_of_range("Legacy file delta cannot be represented as bounded IPS32");
                 }
                 for (int i = 3; i >= 0; --i) {
-                    patch.push_back(static_cast<unsigned char>(offset >> (i * 8)));
+                    patch.push_back(static_cast<unsigned char>(start >> (i * 8)));
                 }
-                patch.push_back(static_cast<unsigned char>(bytes.size() >> 8));
-                patch.push_back(static_cast<unsigned char>(bytes.size()));
-                patch.insert(patch.end(), bytes.begin(), bytes.end());
+                patch.push_back(static_cast<unsigned char>(record.size() >> 8));
+                patch.push_back(static_cast<unsigned char>(record.size()));
+                patch.insert(patch.end(), record.begin(), record.end());
+                record.clear();
+            };
+            plan.ForEachWrite([&](uint64_t offset, std::span<const unsigned char> bytes) {
+                while (!bytes.empty()) {
+                    const auto end = start + record.size();
+                    const auto gap = offset - end;
+                    if (record.empty() || offset < end || gap > DeltaMergeGap
+                        || record.size() + gap >= RecordLimit) {
+                        flush();
+                        start = offset;
+                    } else if (gap) {
+                        const auto size = record.size();
+                        record.resize(size + static_cast<size_t>(gap));
+                        read(end, std::span(record).subspan(size));
+                    }
+                    const auto count = (std::min)(bytes.size(), RecordLimit - record.size());
+                    record.insert(record.end(), bytes.begin(), bytes.begin() + count);
+                    offset += count;
+                    bytes = bytes.subspan(count);
+                }
             });
+            flush();
             patch.insert(patch.end(), { 'E', 'E', 'O', 'F' });
             return patch;
         }
@@ -538,7 +568,8 @@ namespace Ketchup::Legacy
                     budget.Check(decoded, file.size);
                     SectorBuilder writes;
                     for (const auto & write : decoded.writes) {
-                        writes.AddRaw(write.offset, write.bytes);
+                        ForEachChange(decoded, write, input,
+                            [&](uint64_t offset, std::span<const unsigned char> bytes) { writes.AddRaw(offset, bytes); });
                     }
                     const auto changed = writes.Finish();
                     for (const auto range : edit.writeRanges) {
@@ -1218,7 +1249,8 @@ namespace Ketchup::Legacy
         }
         for (const auto & [path, edits] : fileEdits) {
             const auto file = effective.File(path);
-            const auto bytes = FilePatch(edits);
+            const auto bytes = FilePatch(
+                edits, [&](uint64_t offset, std::span<unsigned char> out) { effective.ReadFile(file, offset, out); });
             const auto digest = Sha256Of(bytes);
             const auto asset = AddAsset(inputs, bytes);
             inputs.packages.front().files.push_back({ path, Packages::FileHash(effective, file),
