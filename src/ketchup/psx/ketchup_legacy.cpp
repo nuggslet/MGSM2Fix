@@ -13,7 +13,7 @@ namespace Ketchup::Legacy
 
     namespace
     {
-        constexpr std::string_view CompilerVersion = "Ketchup PSX legacy import v7 owned native baseline";
+        constexpr std::string_view CompilerVersion = "Ketchup PSX legacy import v8 sparse file patches";
 
         std::vector<Input> OrderedGroups(std::span<const Input> inputs, const PatchSource & source)
         {
@@ -197,15 +197,23 @@ namespace Ketchup::Legacy
             return output.Finish();
         }
 
-        // Short gaps are filled from the effective file (so they rewrite its current bytes) to keep dense
-        // deltas within the IPS32 record budget.
+        struct SparseFilePatch
+        {
+            Bytes patch;
+            std::vector<RawWriteRange> writeRanges;
+        };
+
+        // Short gaps are padded from the effective file to keep dense deltas within the IPS32 record budget.
+        // The patch is decoded as sparse, so the padding is never written; runs that rewrite source-equal bytes
+        // become explicit write ranges, as the executable's file bytes may differ from its preloaded RAM.
         template<class Read>
-        Bytes FilePatch(const SectorPlan & plan, Read && read)
+        SparseFilePatch FilePatch(const SectorPlan & plan, Read && read)
         {
             constexpr size_t RecordLimit = 65535;
-            Bytes patch { 'I', 'P', 'S', '3', '2' };
+            SparseFilePatch result { { 'I', 'P', 'S', '3', '2' }, {} };
+            auto & patch = result.patch;
             uint64_t start = 0;
-            Bytes record;
+            Bytes record, current;
             const auto flush = [&] {
                 if (record.empty()) {
                     return;
@@ -222,6 +230,14 @@ namespace Ketchup::Legacy
                 record.clear();
             };
             plan.ForEachWrite([&](uint64_t offset, std::span<const unsigned char> bytes) {
+                current.resize(bytes.size());
+                read(offset, std::span(current));
+                for (size_t i = 0; i < bytes.size(); ++i) {
+                    if (bytes[i] == current[i]) {
+                        result.writeRanges.push_back({ offset, bytes.size() });
+                        break;
+                    }
+                }
                 while (!bytes.empty()) {
                     const auto end = start + record.size();
                     const auto gap = offset - end;
@@ -242,7 +258,7 @@ namespace Ketchup::Legacy
             });
             flush();
             patch.insert(patch.end(), { 'E', 'E', 'O', 'F' });
-            return patch;
+            return result;
         }
 
         std::filesystem::path AddAsset(Packages::Inputs & inputs, const Bytes & bytes)
@@ -563,8 +579,9 @@ namespace Ketchup::Legacy
                     }
                     const PatchSource input { file.size,
                         [&](uint64_t offset, auto bytes) { source.ReadFile(file, offset, bytes); } };
-                    const auto decoded = DecodePatch(
+                    auto decoded = DecodePatch(
                         edit.patch.format, packages.assets.at(edit.patch.file), &input, file.size, file.size);
+                    decoded.mergedGaps |= edit.sparse;
                     budget.Check(decoded, file.size);
                     SectorBuilder writes;
                     for (const auto & write : decoded.writes) {
@@ -1249,12 +1266,13 @@ namespace Ketchup::Legacy
         }
         for (const auto & [path, edits] : fileEdits) {
             const auto file = effective.File(path);
-            const auto bytes = FilePatch(
+            auto encoded = FilePatch(
                 edits, [&](uint64_t offset, std::span<unsigned char> out) { effective.ReadFile(file, offset, out); });
-            const auto digest = Sha256Of(bytes);
-            const auto asset = AddAsset(inputs, bytes);
+            const auto digest = Sha256Of(encoded.patch);
+            const auto asset = AddAsset(inputs, encoded.patch);
             inputs.packages.front().files.push_back({ path, Packages::FileHash(effective, file),
-                FileHash(effective, file, edits), { PatchFormat::Ips32, asset, digest }, {} });
+                FileHash(effective, file, edits), { PatchFormat::Ips32, asset, digest },
+                std::move(encoded.writeRanges), true });
         }
         size_t bytes = 0;
         for (const auto & [path, asset] : inputs.assets) {

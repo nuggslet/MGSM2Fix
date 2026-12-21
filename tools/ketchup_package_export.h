@@ -250,7 +250,13 @@ namespace KetchupExport
                 throw std::invalid_argument("File edit does not reproduce its pinned hashes: " + edit.path);
             Json entry {{"path", edit.path}, {"expect_sha256", edit.expectedSha256},
                 {"target_sha256", edit.targetSha256}, {"patch", writer.Asset(EncodeBps(before, after, ranges), "bps")}};
-            if (ranges.size() <= Packages::WriteRangeLimit)
+            // Sparse inferred edits pad record gaps with source bytes; only their explicit ranges are intent.
+            if (edit.sparse)
+            {
+                ranges.clear();
+                for (const auto range : edit.writeRanges) ranges.emplace_back(range.offset, range.size);
+            }
+            if (!ranges.empty() && ranges.size() <= Packages::WriteRangeLimit)
             {
                 entry["write_ranges"] = Json::array();
                 for (const auto &[offset, size] : ranges)

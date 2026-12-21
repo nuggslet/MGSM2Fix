@@ -345,12 +345,15 @@ static void TestComposition()
     auto file = fixture.image.Reader()(110);
     prepared.plan.Apply(110, file);
     Require(file[PayloadOffset + 3] == 0x77, "Named-file legacy change was lost");
-    bool explicitEqual = false;
+    bool explicitEqual = false, paddedGap = false;
     prepared.plan.ForEachWrite([&](uint64_t offset, auto bytes) {
-        const auto equal = uint64_t{110} * RawSectorSize + PayloadOffset + 8;
+        const auto base = uint64_t{110} * RawSectorSize + PayloadOffset;
+        const auto equal = base + 8;
         if (offset <= equal && equal - offset < bytes.size()) explicitEqual = bytes[static_cast<size_t>(equal - offset)] == 0;
+        paddedGap = paddedGap || (offset < base + 8 && offset + bytes.size() > base + 4);
     });
     Require(explicitEqual, "Source-equal PPF executable write intent was lost");
+    Require(!paddedGap, "Inferred file patch published unwritten gap bytes");
     auto reversed = inputs;
     std::reverse(reversed.begin(), reversed.end());
     Require(Legacy::Key(reversed, Sha256Of(fixture.original), fixture.baseline) == key,

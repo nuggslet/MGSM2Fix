@@ -136,8 +136,9 @@ namespace Ketchup::Packages
                 }
                 const PatchSource input { file.size,
                     [&](uint64_t offset, auto bytes) { source.ReadFile(file, offset, bytes); } };
-                const auto decoded =
+                auto decoded =
                     DecodePatch(edit.patch.format, inputs.assets.at(edit.patch.file), &input, file.size, file.size);
+                decoded.mergedGaps |= edit.sparse;
                 budget.Check(decoded, file.size);
                 const auto publish = [&](uint64_t offset, std::span<const unsigned char> bytes) {
                     while (!bytes.empty()) {

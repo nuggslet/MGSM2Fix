@@ -46,6 +46,8 @@ namespace Ketchup::Packages
         std::string path, expectedSha256, targetSha256;
         BinaryPatch patch;
         std::vector<RawWriteRange> writeRanges;
+        // Internal rebase patches pad short record gaps with source bytes; those bytes are not writes.
+        bool sparse = false;
     };
 
     struct NativeTrapBank
