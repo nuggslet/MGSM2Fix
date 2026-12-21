@@ -25,6 +25,7 @@ namespace DX11Callbacks
         void (*ContextCreated)(ID3D11DeviceContext *) = nullptr;
         bool (*Draw)(ID3D11DeviceContext *, unsigned, unsigned) = nullptr;
         bool (*DrawIndexed)(ID3D11DeviceContext *, unsigned, unsigned, int) = nullptr;
+        void (*Drawn)(ID3D11DeviceContext *) = nullptr;
         void (*BufferCreated)(const D3D11_BUFFER_DESC *, const D3D11_SUBRESOURCE_DATA *, ID3D11Buffer *) = nullptr;
         void (*Mapped)(ID3D11DeviceContext *, ID3D11Resource *, unsigned, D3D11_MAP,
             const D3D11_MAPPED_SUBRESOURCE *) = nullptr;
@@ -67,6 +68,8 @@ namespace DX11Callbacks
 
     // Startup-only registration keeps render-thread dispatch immutable.
     // A handled draw stops dispatch; its callback owns execution of the replacement.
+    // Draws a callback issues on the same context bypass dispatch, so state that later
+    // callbacks must see is bound in Draw and restored in Drawn, which follows every dispatched draw.
     class Registry
     {
         std::vector<Callbacks> Entries;
@@ -109,6 +112,12 @@ namespace DX11Callbacks
             for (const auto &entry : Entries)
                 if (entry.DrawIndexed && entry.DrawIndexed(context, count, start, base)) return true;
             return false;
+        }
+
+        void Drawn(ID3D11DeviceContext *context) const
+        {
+            for (const auto &entry : Entries)
+                if (entry.Drawn) entry.Drawn(context);
         }
 
         void BufferCreated(

@@ -27,7 +27,14 @@ namespace
     std::mutex Creation;
     std::array<ComPtr<ID3DBlob>, 2> Codes;
     std::vector<uint64_t> Reported;
-    thread_local bool Nested = false;
+
+    // The game's shader for the draw in flight, restored once every callback has seen the draw.
+    struct Bound
+    {
+        ID3D11DeviceContext *Context = nullptr;
+        ComPtr<ID3D11PixelShader> Shader;
+    };
+    thread_local Bound Swapped;
 
     ID3DBlob *Compile(Variant variant)
     {
@@ -132,10 +139,11 @@ namespace
             height, desc.Width > width || desc.Height > height ? " (smoothed where it is reduced)" : "");
     }
 
-    template<class Issue>
-    bool Replace(ID3D11DeviceContext *context, Issue && issue)
+    // Binds the replacement without issuing the draw, so later callbacks (the HUD's scene
+    // resolve and presentation swap) still see the game's draw and their own draws are filtered too.
+    bool Bind(ID3D11DeviceContext *context)
     {
-        if (Nested) {
+        if (Swapped.Context) {
             return false;
         }
         ComPtr<ID3D11PixelShader> shader;
@@ -151,12 +159,18 @@ namespace
             return false;
         }
         Report(context, desc);
-        Nested = true;
         context->PSSetShader(replacement, nullptr, 0);
-        issue();
-        context->PSSetShader(shader.Get(), nullptr, 0);
-        Nested = false;
-        return true;
+        Swapped = { context, std::move(shader) };
+        return false;
+    }
+
+    void Restore(ID3D11DeviceContext *context)
+    {
+        if (Swapped.Context != context) {
+            return;
+        }
+        context->PSSetShader(Swapped.Shader.Get(), nullptr, 0);
+        Swapped = {};
     }
 }
 
@@ -166,12 +180,9 @@ void MGS1Supersampling::Load()
         return;
     }
     const bool registered = DX11::RegisterCallbacks({
-        .Draw = [](ID3D11DeviceContext *context, unsigned count, unsigned start) {
-            return Replace(context, [&] { context->Draw(count, start); });
-        },
-        .DrawIndexed = [](ID3D11DeviceContext *context, unsigned count, unsigned start, int base) {
-            return Replace(context, [&] { context->DrawIndexed(count, start, base); });
-        },
+        .Draw = [](ID3D11DeviceContext *context, unsigned, unsigned) { return Bind(context); },
+        .DrawIndexed = [](ID3D11DeviceContext *context, unsigned, unsigned, int) { return Bind(context); },
+        .Drawn = Restore,
         .PixelShaderCreated = PixelShaderCreated,
     });
     if (registered) {

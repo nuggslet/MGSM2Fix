@@ -58,7 +58,7 @@ public:
     #ifdef _WIN64
         PSXReverb::LoadInstance();
         MGS1Dither::LoadInstance();
-        // Before the HUD, whose presentation swap then runs inside the filtered draw.
+        // Before the HUD, so its scene resolve and presentation swap draw with the filtering shader bound.
         MGS1Supersampling::LoadInstance();
         MGS1HUD::LoadInstance();
         DX11::LoadInstance();

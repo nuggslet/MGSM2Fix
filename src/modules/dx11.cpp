@@ -1185,6 +1185,7 @@ void WINAPI DX11::Draw(
             StartVertexLocation
         );
     }
+    if (!overlayRendering) Callbacks.Drawn(pContext);
 }
 
 void WINAPI DX11::Immediate::VSSetShader(
@@ -1910,7 +1911,7 @@ void WINAPI DX11::DrawIndexed(
             );
         }
     }
-
+    if (!overlayRendering) Callbacks.Drawn(pContext);
 }
 
 HRESULT WINAPI DX11::Immediate::FinishCommandList(

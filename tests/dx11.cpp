@@ -38,7 +38,7 @@ namespace
     struct Events
     {
         unsigned Maps = 0, Unmapping = 0, Unmapped = 0, Updates = 0;
-        unsigned Copies = 0, Regions = 0, Clears = 0, Draws = 0, Indexed = 0;
+        unsigned Copies = 0, Regions = 0, Clears = 0, Draws = 0, Indexed = 0, Drawn = 0;
         unsigned VSResources = 0, PSResources = 0, VSSamplers = 0, PSSamplers = 0;
         unsigned Viewports = 0, Scissors = 0, VertexShaders = 0, PixelShaders = 0;
         unsigned Topologies = 0, Layouts = 0, Indices = 0, Vertices = 0, Targets = 0;
@@ -373,6 +373,10 @@ namespace
             Internal = false;
             return true;
         };
+        callbacks.Drawn = [](ID3D11DeviceContext *context) {
+            Require(!Internal, "Callback-issued draw was dispatched again");
+            ++For(context).Drawn;
+        };
         Require(DX11::RegisterCallbacks({}) && DX11::RegisterCallbacks(callbacks),
             "Startup callback registration failed");
         ComPtr<ID3D11Device> device;
@@ -608,7 +612,7 @@ namespace
                 << ", clears=" << events.Clears << ", draws=" << events.Draws
                 << ", indexed=" << events.Indexed << '\n';
             Require(events.Updates == 1 && events.Regions == 1 && events.Clears == 1
-                && events.Draws == 8 && events.Indexed == 8 && events.Maps == events.Unmapped
+                && events.Draws == 8 && events.Indexed == 8 && events.Drawn == 16 && events.Maps == events.Unmapped
                 && events.Unmapping == events.Unmapped, "Production resource/draw callbacks were lost/duplicated");
             Require(events.VSResources == before.VSResources + 3 && events.PSResources == before.PSResources + 3
                 && events.VSSamplers == before.VSSamplers + 3 && events.PSSamplers == before.PSSamplers + 3
