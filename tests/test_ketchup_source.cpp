@@ -475,9 +475,31 @@ static void TestVerifiedFile()
         CloseHandle(file);
         Require(success && written == container.size(), "Cannot write temporary container");
     }
-    VerifiedRawImage slice(temporary.path, expected, 7, 1);
-    Require(slice.Read(0) == RawSector{}, "Bounded image offsets were not applied to reads");
-    Reject<std::invalid_argument>([&] { VerifiedRawImage image(temporary.path, expected); });
+    {
+        VerifiedRawImage slice(temporary.path, expected, 7, 1);
+        Require(slice.Read(0) == RawSector{}, "Bounded image offsets were not applied to reads");
+        Reject<std::invalid_argument>([&] { VerifiedRawImage image(temporary.path, expected); });
+    }
+    {
+        constexpr uint32_t sectors = 70;
+        std::vector<unsigned char> container(7 + size_t { sectors } * RawSectorSize);
+        for (uint32_t i = 0; i < sectors; ++i)
+            std::fill_n(container.begin() + 7 + size_t { i } * RawSectorSize, RawSectorSize, static_cast<unsigned char>(i + 1));
+        const auto file = CreateFileW(temporary.path, GENERIC_WRITE, 0, nullptr,
+            TRUNCATE_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        Require(file != INVALID_HANDLE_VALUE, "Cannot open temporary windowed image");
+        DWORD written = 0;
+        const auto success = WriteFile(file, container.data(), static_cast<DWORD>(container.size()), &written, nullptr);
+        CloseHandle(file);
+        Require(success && written == container.size(), "Cannot write temporary windowed image");
+        VerifiedRawImage image(temporary.path, Sha256Of(std::span(container).subspan(7)), 7, sectors);
+        for (const uint32_t sector : { 69u, 0u, 33u, 32u, 31u, 0u, 1u, 64u, 63u, 69u }) {
+            RawSector expectedSector;
+            expectedSector.fill(static_cast<unsigned char>(sector + 1));
+            Require(image.Read(sector) == expectedSector, "Read-ahead returned the wrong sector");
+        }
+        Reject<std::out_of_range>([&] { image.Read(sectors); });
+    }
 }
 
 static void TestRecipeTransaction()

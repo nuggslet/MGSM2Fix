@@ -135,13 +135,23 @@ namespace Ketchup
         uint32_t SectorCount() const { return geometry; }
         const std::string & Sha256() const { return sha256; }
 
+        // Preparation makes millions of small, mostly ascending reads, often of the same sector; serve them from a
+        // window of nearby sectors instead of one file read each.
         RawSector Read(uint32_t sector)
         {
             if (sector >= geometry) {
                 throw std::out_of_range("Raw file read exceeds geometry");
             }
+            if (sector < windowFirst || sector - windowFirst >= windowCount) {
+                const auto count = (std::min)(WindowSectors, geometry - sector);
+                window.resize(size_t { WindowSectors } * RawSectorSize);
+                windowCount = 0;
+                ReadBytes(uint64_t { sector } * RawSectorSize, std::span(window).first(size_t { count } * RawSectorSize));
+                windowFirst = sector;
+                windowCount = count;
+            }
             RawSector bytes;
-            ReadBytes(uint64_t { sector } * RawSectorSize, bytes);
+            std::memcpy(bytes.data(), window.data() + size_t { sector - windowFirst } * RawSectorSize, RawSectorSize);
             return bytes;
         }
 
@@ -235,8 +245,11 @@ namespace Ketchup
             }
         }
 
+        static constexpr uint32_t WindowSectors = 32;
         uint32_t geometry = 0;
         uint64_t base = 0;
         std::string sha256;
+        std::vector<unsigned char> window;
+        uint32_t windowFirst = 0, windowCount = 0;
     };
 } // namespace Ketchup
