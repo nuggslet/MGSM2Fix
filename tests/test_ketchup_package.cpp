@@ -423,6 +423,10 @@ static void TestPersistentCache(const Inputs &inputs, uint32_t geometry, const R
     Require(!first.hit && second.hit, "Persistent cache did not transition from miss to hit");
     Require(EncodeCache(first.prepared, inputs.key) == EncodeCache(second.prepared, inputs.key),
         "Persistent cache changed a prepared plan");
+    const auto unproven = BuildOrLoad(inputs, geometry, read, baseline, block, directory.path, cleanup, false);
+    Require(unproven.hit && !unproven.proof.SectorCount()
+            && EncodeCache(unproven.prepared, inputs.key) == EncodeCache(first.prepared, inputs.key),
+        "Unproven cache hit changed the plan or still built a read proof");
     for (const auto *build : {&first, &second})
     {
         SectorReadProof proof;
@@ -460,6 +464,7 @@ static void TestPersistentCache(const Inputs &inputs, uint32_t geometry, const R
         Require(static_cast<bool>(output), "Cannot write cache corruption fixture");
     }
     Reject([&] { BuildOrLoad(inputs, geometry, read, baseline, block, directory.path, cleanup); });
+    Reject([&] { BuildOrLoad(inputs, geometry, read, baseline, block, directory.path, cleanup, false); });
     Require(ReadBytes(path) == corrupt, "Corrupt cache was silently replaced");
     std::filesystem::remove(path);
     const std::filesystem::path pending(path.wstring() + L".pending");

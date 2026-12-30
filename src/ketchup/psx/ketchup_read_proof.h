@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ketchup_sector.h"
+#include <bitset>
 
 namespace Ketchup
 {

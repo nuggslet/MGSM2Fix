@@ -55,11 +55,12 @@ bool SQKetchup<Q>::ApplyBlock(HSQUIRRELVM<Q> v, Ketchup_TitleInfo & title, Ketch
     // patch is entered and discards most of it. So collect the mapped writes
     // and let Update() apply them once the machine is actually up.
     size_t mapped = 0, mirrored = 0, tail = 0;
-    for (size_t i = 0; i < size; i++) {
+    const uint64_t ramEnd = uint64_t { disk.ram_base } + disk.ram_range;
+    const size_t from =
+        offset < disk.ram_base ? static_cast<size_t>((std::min)(disk.ram_base - offset, uint64_t { size })) : 0;
+    const size_t to = offset < ramEnd ? static_cast<size_t>((std::min)(ramEnd - offset, uint64_t { size })) : 0;
+    for (size_t i = from; i < to; i++) {
         uint64_t position = offset + i;
-        if (position < disk.ram_base || position >= (disk.ram_base + disk.ram_range)) {
-            continue;
-        }
 
         mapped++;
         unsigned int address = static_cast<unsigned int>(position - disk.ram_base);
@@ -67,11 +68,9 @@ bool SQKetchup<Q>::ApplyBlock(HSQUIRRELVM<Q> v, Ketchup_TitleInfo & title, Ketch
         unsigned int pos = address % PSX_SectorRange;
 
         // A raw sector is 2352 bytes of which 2048 are payload. The rest - the
-        // header and the EDC/ECC tail - is not part of the file, so a write
-        // that runs into it reaches the disc image and never the RAM mirror.
-        // That used to be silent: the log said the patch loaded while the bytes
-        // were quietly gone. An executable patch built without splitting its
-        // runs at the payload boundary loses exactly this way.
+        // header and the EDC/ECC tail - is not part of the file, so it reaches
+        // the disc image but has no place in the RAM mirror. Patches made for
+        // the original discs routinely rewrite it alongside the payload.
         if (pos >= PSX_SectorSize) {
             tail++;
             continue;
@@ -93,9 +92,8 @@ bool SQKetchup<Q>::ApplyBlock(HSQUIRRELVM<Q> v, Ketchup_TitleInfo & title, Ketch
     }
 
     if (tail) {
-        spdlog::warn("[SQ] [Ketchup] {} of {} bytes written at 0x{:08x} fall outside the sector's"
-                     " 2048-byte data area and will not reach game memory ({} of {} mapped bytes will)."
-                     " The patch author should split its writes at 2048-byte boundaries.",
+        spdlog::debug("[SQ] [Ketchup] {} of {} bytes written at 0x{:08x} are sector header or EDC/ECC"
+                      " bytes, so only the disc image gets them ({} of {} mapped bytes go to game memory).",
             tail, size, offset, mirrored, mapped);
     }
 

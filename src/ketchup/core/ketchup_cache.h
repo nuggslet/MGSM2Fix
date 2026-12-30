@@ -21,7 +21,7 @@ namespace Ketchup::Packages
     template<class CleanupError>
     CachedBuild BuildOrLoad(const Inputs & inputs, uint32_t geometry, const RawSectorReader & read,
         std::span<const unsigned char> baseline, std::span<const unsigned char> block,
-        const std::filesystem::path & directory, CleanupError cleanupError)
+        const std::filesystem::path & directory, CleanupError cleanupError, bool proveHit = true)
     {
         const auto path = directory / (NormalizeSha256(inputs.key) + ".ktplan");
         const bool hit = std::filesystem::exists(path);
@@ -47,7 +47,9 @@ namespace Ketchup::Packages
         if (prepared.files != expectedFiles) {
             throw std::invalid_argument("Prepared cache ISO file table does not match selected packages");
         }
-        auto proof = Verify(prepared, geometry, read, baseline, block);
+        // A hit was read back when it was written, under a key covering the compiler, source,
+        // baseline and every asset, and its checksum is verified above. Only redo it for a proof.
+        auto proof = hit && !proveHit ? SectorPlan {} : Verify(prepared, geometry, read, baseline, block);
         if (!hit) {
             std::filesystem::create_directories(directory);
             WriteNewFile(path, bytes, cleanupError);

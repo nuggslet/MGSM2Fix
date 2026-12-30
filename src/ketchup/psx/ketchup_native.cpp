@@ -17,6 +17,7 @@
 #include "ketchup_native_bindings_mgs1_disc.h"
 
 #include <chrono>
+#include <fstream>
 #include <mutex>
 
 namespace
@@ -353,10 +354,82 @@ namespace
         return InventoryReady;
     }
 
+    // The comparison rebuilds the source, baseline and modded discs, so its result is kept beside the
+    // prepared plan: both are fixed by the same cache key. Rebuilding MGSM2Fix invalidates it.
+    constexpr std::string_view OverlapMemoHeader = "KTOVERLAP01 " __DATE__ " " __TIME__ "\n";
+
+    std::optional<std::vector<Ketchup::OfficialOverlap>> LoadOverlaps(
+        const std::filesystem::path & path, std::span<const Ketchup::OfficialWrite> writes)
+    {
+        std::error_code error;
+        if (path.empty() || !std::filesystem::is_regular_file(path, error)) {
+            return std::nullopt;
+        }
+        std::map<std::string_view, const MGS1Official::Record *> records;
+        for (const auto & write : writes) {
+            records.emplace(write.record->id, write.record);
+        }
+        try {
+            const auto bytes = Ketchup::Packages::ReadBytes(path, 1024 * 1024);
+            std::string_view text(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+            if (!text.starts_with(OverlapMemoHeader)) {
+                return std::nullopt;
+            }
+            text.remove_prefix(OverlapMemoHeader.size());
+            std::vector<Ketchup::OfficialOverlap> result;
+            while (!text.empty()) {
+                const auto end = text.find('\n');
+                const auto line = text.substr(0, end);
+                text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
+                const auto first = line.find('\t'), second = line.find('\t', first + 1);
+                if (first != 1 || second == std::string_view::npos || (line[0] != '1' && line[0] != '2')) {
+                    return std::nullopt;
+                }
+                const auto record = records.find(line.substr(second + 1));
+                if (record == records.end()) {
+                    return std::nullopt;
+                }
+                result.push_back({ record->second,
+                    line[0] == '1' ? MGS1Official::Overlap::ChangedBytes : MGS1Official::Overlap::SharedResource,
+                    std::string(line.substr(first + 1, second - first - 1)) });
+            }
+            return result;
+        }
+        catch (const std::exception &) {
+            return std::nullopt;
+        }
+    }
+
+    void SaveOverlaps(const std::filesystem::path & path, std::span<const Ketchup::OfficialOverlap> overlaps)
+    {
+        if (path.empty()) {
+            return;
+        }
+        std::string text(OverlapMemoHeader);
+        for (const auto & overlap : overlaps) {
+            text += overlap.kind == MGS1Official::Overlap::ChangedBytes ? '1' : '2';
+            text += '\t' + overlap.owner + '\t' + std::string(overlap.record->id) + '\n';
+        }
+        const std::filesystem::path pending(path.wstring() + L".pending");
+        std::error_code error;
+        {
+            std::ofstream output(pending, std::ios::binary | std::ios::trunc);
+            output.write(text.data(), static_cast<std::streamsize>(text.size()));
+            if (!output) {
+                std::filesystem::remove(pending, error);
+                return;
+            }
+        }
+        std::filesystem::rename(pending, path, error);
+        if (error) {
+            std::filesystem::remove(pending, error);
+        }
+    }
+
     void ReportOfficialOverlaps(const Ketchup::MGS1DiscProfile & profile,
         const std::shared_ptr<Ketchup::VerifiedRawImage> & image, const Ketchup::SectorPlan & baseline,
         const Ketchup::Packages::Prepared & prepared, std::span<const unsigned char> block,
-        const std::set<std::string> & selectedNames)
+        const std::set<std::string> & selectedNames, const std::filesystem::path & memo, bool hit)
     {
         using namespace Ketchup;
         std::vector<OfficialWrite> writes;
@@ -429,8 +502,13 @@ namespace
         const RawSectorReader read = [image](uint32_t lba) {
             return image->Read(lba);
         };
-        const auto overlaps =
-            OfficialOverlaps(writes, image->SectorCount(), read, baseline, prepared.plan, block, stages, files);
+        auto remembered = hit ? LoadOverlaps(memo, writes) : std::nullopt;
+        if (!remembered) {
+            remembered =
+                OfficialOverlaps(writes, image->SectorCount(), read, baseline, prepared.plan, block, stages, files);
+            SaveOverlaps(memo, *remembered);
+        }
+        const auto & overlaps = *remembered;
         std::map<std::tuple<std::string, std::string, MGS1Official::Overlap>, std::set<std::string>> grouped;
         for (const auto & overlap : overlaps) {
             grouped[{ std::string(MGS1Official::Bucket(*overlap.record)), overlap.owner, overlap.kind }].insert(
@@ -895,8 +973,14 @@ std::optional<Ketchup::SectorPlan> KetchupNative::PreparePackages(std::vector<Ke
             throw std::runtime_error("Native baseline registration tracking is unavailable");
         }
         RequireRamSelection();
+        auto lap = std::chrono::steady_clock::now();
+        const auto elapsed = [&lap] {
+            const auto now = std::chrono::steady_clock::now();
+            return std::chrono::duration<double, std::milli>(now - std::exchange(lap, now)).count();
+        };
         const auto root = Hooks().ModuleLocation().parent_path();
         const auto image = CollectionImage(*profile);
+        const auto imageTime = elapsed();
         const auto inventory = CaptureInventory(pending->builder.Finish());
         const auto raw = image->Read(16);
         const auto block = std::span(raw).subspan(0x9320 % RawSectorSize, 1024);
@@ -908,6 +992,7 @@ std::optional<Ketchup::SectorPlan> KetchupNative::PreparePackages(std::vector<Ke
         auto inputs = Packages::Load(
             std::move(packages), { "psx-disc", profile->game, profile->hash, baselineHash },
             [](const auto & path) { return Packages::ReadBytes(path); }, unpatched);
+        const auto loadTime = elapsed();
         inputs.key = OfficialCacheKey(inputs.key, inventory.identity);
         const bool rebase = std::any_of(inputs.packages.begin(), inputs.packages.end(),
             [&](const auto & package) { return package.baselineSha256 != baselineHash; });
@@ -919,15 +1004,21 @@ std::optional<Ketchup::SectorPlan> KetchupNative::PreparePackages(std::vector<Ke
         const auto cleanup = [](DWORD error) {
             spdlog::error("[Ketchup] Could not remove incomplete cache file (Windows error {}).", error);
         };
+        const bool prove = !M2Config::sKetchupInventoryDirectory.empty();
         auto build = rebase ? Legacy::BuildOrLoad({}, image->SectorCount(), read, image->Sha256(), baseline, block,
-                                  root / L"ketchup-cache" / L"psx", cleanup, inputs, inventory.identity)
+                                  root / L"ketchup-cache" / L"psx", cleanup, inputs, inventory.identity, prove)
                             : Packages::BuildOrLoad(inputs, image->SectorCount(), read, baseline, block,
-                                  root / L"ketchup-cache", cleanup);
+                                  root / L"ketchup-cache", cleanup, prove);
+        const auto buildTime = elapsed();
         std::set<std::string> selectedNames;
         for (const auto & package : inputs.packages) {
             selectedNames.insert(package.id);
         }
-        ReportOfficialOverlaps(*profile, image, inventory.plan, build.prepared, block, selectedNames);
+        ReportOfficialOverlaps(*profile, image, inventory.plan, build.prepared, block, selectedNames,
+            (rebase ? root / L"ketchup-cache" / L"psx" : root / L"ketchup-cache") / (cacheKey + ".overlaps"), build.hit);
+        spdlog::debug("[Ketchup] Package preparation took {:.0f} ms to check the disc, {:.0f} ms to read packages, "
+                      "{:.0f} ms to {} and {:.0f} ms to compare with official patches.",
+            imageTime, loadTime, buildTime, build.hit ? "load the cache" : "build", elapsed());
         if (!M2Config::sKetchupInventoryDirectory.empty() && build.proof.SectorCount()
             && !pending->proof.Include(build.proof)) {
             throw std::runtime_error("Package payload read proof could not be armed");
@@ -1035,10 +1126,12 @@ std::optional<Ketchup::SectorPlan> KetchupNative::PrepareLegacy(
         const auto cleanup = [](DWORD error) {
             spdlog::error("[Ketchup] Could not remove incomplete cache file (Windows error {}).", error);
         };
+        const bool prove = !M2Config::sKetchupInventoryDirectory.empty();
         auto build = ppfBaseline
-            ? Packages::BuildOrLoad(packageInputs, image->SectorCount(), read, baseline, block, directory, cleanup)
+            ? Packages::BuildOrLoad(
+                  packageInputs, image->SectorCount(), read, baseline, block, directory, cleanup, prove)
             : Legacy::BuildOrLoad(inputs, image->SectorCount(), read, image->Sha256(), baseline, block,
-                  directory / L"psx", cleanup, packageInputs, inventory.identity);
+                  directory / L"psx", cleanup, packageInputs, inventory.identity, prove);
         if (ppfBaseline) {
             SectorBuilder output;
             baselineWrites.ForEachWrite([&](uint64_t offset, auto bytes) { output.AddRaw(offset, bytes); });
@@ -1052,7 +1145,8 @@ std::optional<Ketchup::SectorPlan> KetchupNative::PrepareLegacy(
         for (const auto & package : packageInputs.packages) {
             selectedNames.insert(package.id);
         }
-        ReportOfficialOverlaps(*profile, image, inventory.plan, build.prepared, block, selectedNames);
+        ReportOfficialOverlaps(*profile, image, inventory.plan, build.prepared, block, selectedNames,
+            (ppfBaseline ? directory : directory / L"psx") / (key + ".overlaps"), build.hit);
         if (!M2Config::sKetchupInventoryDirectory.empty() && build.proof.SectorCount()
             && !pending->proof.Include(build.proof)) {
             throw std::runtime_error("Legacy import payload read proof could not be armed");

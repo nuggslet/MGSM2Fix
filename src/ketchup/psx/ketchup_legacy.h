@@ -52,7 +52,7 @@ namespace Ketchup::Legacy
     Packages::CachedBuild BuildOrLoad(std::vector<Input> inputs, uint32_t geometry, const RawSectorReader & read,
         const std::string & sourceSha256, std::span<const unsigned char> baseline, std::span<const unsigned char> block,
         const std::filesystem::path & directory, CleanupError cleanupError, const Packages::Inputs & packages = {},
-        std::string_view provenance = {})
+        std::string_view provenance = {}, bool proveHit = true)
     {
         const auto key = Key(inputs, sourceSha256, baseline, packages.key, provenance);
         const auto path = directory / (key + ".ktlegacy");
@@ -63,7 +63,9 @@ namespace Ketchup::Legacy
                                         read, baseline, block),
                   key);
         auto prepared = Packages::DecodeCache(bytes, key, uint64_t { geometry } * RawSectorSize);
-        auto proof = Packages::Verify(prepared, geometry, read, baseline, block);
+        // See Packages::BuildOrLoad: a checksummed hit was read back when it was written.
+        auto proof =
+            hit && !proveHit ? SectorPlan {} : Packages::Verify(prepared, geometry, read, baseline, block);
         if (!hit) {
             std::filesystem::create_directories(directory);
             WriteNewFile(path, bytes, cleanupError);

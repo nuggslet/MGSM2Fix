@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <array>
-#include <bitset>
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -116,7 +116,7 @@ namespace Ketchup
                 const auto found = sectors.find(static_cast<uint32_t>(offset / RawSectorSize));
                 if (found != sectors.end()) {
                     for (size_t i = 0; i < count; ++i) {
-                        if (found->second.written.test(within + i) && found->second.bytes[within + i] != bytes[i]) {
+                        if (Written(found->second, within + i) && found->second.bytes[within + i] != bytes[i]) {
                             return true;
                         }
                     }
@@ -135,8 +135,11 @@ namespace Ketchup
                 const auto count = (std::min)(RawSectorSize - position, bytes.size());
                 auto & sector = sectors[static_cast<uint32_t>(offset / RawSectorSize)];
                 std::memcpy(sector.bytes.data() + position, bytes.data(), count);
-                for (size_t i = position; i < position + count; ++i) {
-                    sector.written.set(i);
+                for (auto first = position; first < position + count;) {
+                    const auto bit = first % 64;
+                    const auto span = (std::min)(64 - bit, position + count - first);
+                    sector.written[first / 64] |= (span == 64 ? ~uint64_t {} : (uint64_t { 1 } << span) - 1) << bit;
+                    first += span;
                 }
                 bytes = bytes.subspan(count);
                 offset += count;
@@ -182,14 +185,11 @@ namespace Ketchup
                 auto & runs = plan.sectors[number];
                 size_t position = 0;
                 while (position < RawSectorSize) {
-                    if (!sector.written.test(position)) {
-                        ++position;
-                        continue;
+                    const auto start = Next(sector, position, true);
+                    if (start == RawSectorSize) {
+                        break;
                     }
-                    const auto start = position++;
-                    while (position < RawSectorSize && sector.written.test(position)) {
-                        ++position;
-                    }
+                    position = Next(sector, start, false);
                     runs.push_back({ start, { sector.bytes.begin() + start, sector.bytes.begin() + position } });
                     plan.byteCount += position - start;
                 }
@@ -212,8 +212,28 @@ namespace Ketchup
         struct Sector
         {
             std::array<unsigned char, RawSectorSize> bytes {};
-            std::bitset<RawSectorSize> written;
+            std::array<uint64_t, (RawSectorSize + 63) / 64> written {};
         };
+
+        static bool Written(const Sector & sector, size_t position)
+        {
+            return (sector.written[position / 64] >> (position % 64)) & 1;
+        }
+
+        // The first position at or after `from` whose written flag equals `value`, or RawSectorSize.
+        static size_t Next(const Sector & sector, size_t from, bool value)
+        {
+            for (auto word = from / 64; word < sector.written.size(); ++word) {
+                auto bits = value ? sector.written[word] : ~sector.written[word];
+                if (word == from / 64) {
+                    bits &= ~uint64_t {} << (from % 64);
+                }
+                if (bits) {
+                    return (std::min)(RawSectorSize, word * 64 + std::countr_zero(bits));
+                }
+            }
+            return RawSectorSize;
+        }
         std::unordered_map<uint32_t, Sector> sectors;
     };
 
