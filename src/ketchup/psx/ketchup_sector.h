@@ -24,17 +24,17 @@ namespace Ketchup
     public:
         bool Apply(uint32_t sector, std::span<unsigned char, RawSectorSize> destination) const
         {
-            const auto found = sectors.find(sector);
-            if (found == sectors.end()) {
+            const auto found = RunsOf(sector);
+            if (found.empty()) {
                 return false;
             }
-            for (const auto & run : found->second) {
-                std::memcpy(destination.data() + run.offset, run.bytes.data(), run.bytes.size());
+            for (const auto & run : found) {
+                std::memcpy(destination.data() + run.offset, data.data() + run.at, run.size);
             }
             return true;
         }
 
-        size_t SectorCount() const { return sectors.size(); }
+        size_t SectorCount() const { return index.size(); }
         size_t ByteCount() const { return byteCount; }
 
         void ApplyRange(uint64_t offset, std::span<unsigned char> destination) const
@@ -45,15 +45,12 @@ namespace Ketchup
                 }
                 const auto within = static_cast<size_t>(offset % RawSectorSize);
                 const auto count = (std::min)(RawSectorSize - within, destination.size());
-                const auto found = sectors.find(static_cast<uint32_t>(offset / RawSectorSize));
-                if (found != sectors.end()) {
-                    for (const auto & run : found->second) {
-                        const auto first = (std::max)(within, run.offset);
-                        const auto last = (std::min)(within + count, run.offset + run.bytes.size());
-                        if (first < last) {
-                            std::memcpy(destination.data() + first - within, run.bytes.data() + first - run.offset,
-                                last - first);
-                        }
+                for (const auto & run : RunsOf(static_cast<uint32_t>(offset / RawSectorSize))) {
+                    const auto first = (std::max)(within, size_t { run.offset });
+                    const auto last = (std::min)(within + count, size_t { run.offset } + run.size);
+                    if (first < last) {
+                        std::memcpy(destination.data() + first - within, data.data() + run.at + first - run.offset,
+                            last - first);
                     }
                 }
                 destination = destination.subspan(count);
@@ -64,15 +61,12 @@ namespace Ketchup
         template<class Write>
         void ForEachWrite(Write write) const
         {
-            std::vector<uint32_t> order;
-            order.reserve(sectors.size());
-            for (const auto & [sector, runs] : sectors) {
-                order.push_back(sector);
-            }
-            std::sort(order.begin(), order.end());
-            for (const auto sector : order) {
-                for (const auto & run : sectors.at(sector)) {
-                    write(uint64_t { sector } * RawSectorSize + run.offset, std::span<const unsigned char>(run.bytes));
+            for (size_t entry = 0; entry < index.size(); ++entry) {
+                const auto end = entry + 1 < index.size() ? index[entry + 1].first : runs.size();
+                for (auto i = index[entry].first; i < end; ++i) {
+                    const auto & run = runs[i];
+                    write(uint64_t { index[entry].sector } * RawSectorSize + run.offset,
+                        std::span<const unsigned char>(data.data() + run.at, run.size));
                 }
             }
         }
@@ -93,14 +87,66 @@ namespace Ketchup
             return applied;
         }
 
+        void Reserve(size_t bytes, size_t writes)
+        {
+            data.reserve(bytes);
+            runs.reserve(writes);
+        }
+
+        // Appends a write that starts after every earlier one and stays within one sector.
+        void AppendOrdered(uint64_t offset, std::span<const unsigned char> bytes)
+        {
+            const auto sector = offset / RawSectorSize;
+            const auto within = static_cast<size_t>(offset % RawSectorSize);
+            if (bytes.empty() || bytes.size() > RawSectorSize - within
+                || sector > (std::numeric_limits<uint32_t>::max)()) {
+                throw std::invalid_argument("Invalid ordered sector plan write");
+            }
+            if (!index.empty()) {
+                const auto & last = runs.back();
+                if (offset < uint64_t { index.back().sector } * RawSectorSize + last.offset + last.size) {
+                    throw std::invalid_argument("Unordered or overlapping sector plan write");
+                }
+            }
+            if (index.empty() || index.back().sector != sector) {
+                index.push_back({ static_cast<uint32_t>(sector), runs.size() });
+            }
+            if (runs.size() > index.back().first && size_t { runs.back().offset } + runs.back().size == within) {
+                runs.back().size = static_cast<uint16_t>(runs.back().size + bytes.size());
+            } else {
+                runs.push_back({ data.size(), static_cast<uint16_t>(within), static_cast<uint16_t>(bytes.size()) });
+            }
+            data.insert(data.end(), bytes.begin(), bytes.end());
+            byteCount += bytes.size();
+        }
+
     private:
-        friend class SectorBuilder;
+        // Writes are kept flat and ordered by offset, so a plan copies and frees cheaply.
         struct Run
         {
-            size_t offset;
-            std::vector<unsigned char> bytes;
+            size_t at;
+            uint16_t offset, size;
         };
-        std::unordered_map<uint32_t, std::vector<Run>> sectors;
+        struct Entry
+        {
+            uint32_t sector;
+            size_t first;
+        };
+
+        std::span<const Run> RunsOf(uint32_t sector) const
+        {
+            const auto found = std::lower_bound(index.begin(), index.end(), sector,
+                [](const Entry & entry, uint32_t value) { return entry.sector < value; });
+            if (found == index.end() || found->sector != sector) {
+                return {};
+            }
+            const auto end = found + 1 == index.end() ? runs.size() : (found + 1)->first;
+            return std::span(runs).subspan(found->first, end - found->first);
+        }
+
+        std::vector<Entry> index;
+        std::vector<Run> runs;
+        std::vector<unsigned char> data;
         size_t byteCount = 0;
     };
 
@@ -179,10 +225,15 @@ namespace Ketchup
 
         SectorPlan Finish() const
         {
-            SectorPlan plan;
-            plan.sectors.reserve(sectors.size());
+            std::vector<uint32_t> order;
+            order.reserve(sectors.size());
             for (const auto & [number, sector] : sectors) {
-                auto & runs = plan.sectors[number];
+                order.push_back(number);
+            }
+            std::sort(order.begin(), order.end());
+            SectorPlan plan;
+            for (const auto number : order) {
+                const auto & sector = sectors.at(number);
                 size_t position = 0;
                 while (position < RawSectorSize) {
                     const auto start = Next(sector, position, true);
@@ -190,8 +241,8 @@ namespace Ketchup
                         break;
                     }
                     position = Next(sector, start, false);
-                    runs.push_back({ start, { sector.bytes.begin() + start, sector.bytes.begin() + position } });
-                    plan.byteCount += position - start;
+                    plan.AppendOrdered(uint64_t { number } * RawSectorSize + start,
+                        std::span(sector.bytes).subspan(start, position - start));
                 }
             }
             return plan;

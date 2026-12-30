@@ -3,6 +3,7 @@
 #include "ketchup_source.h"
 #include "ketchup_sha256.h"
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <system_error>
 
@@ -75,8 +76,10 @@ namespace Ketchup
     class VerifiedRawImage
     {
     public:
+        // A stamp file remembers a successful check, keyed by the file's identity, size and write time,
+        // so an unchanged image is not hashed again.
         VerifiedRawImage(const std::filesystem::path & path, std::string expectedSha256, uint64_t offset = 0,
-            std::optional<uint32_t> sectors = {})
+            std::optional<uint32_t> sectors = {}, const std::filesystem::path & stamp = {})
         {
             expectedSha256 = NormalizeSha256(std::move(expectedSha256));
             file.value = CreateFileW(
@@ -103,6 +106,11 @@ namespace Ketchup
             if (!SetFilePointerEx(file.value, start, nullptr, FILE_BEGIN)) {
                 WindowsError("Seek source image");
             }
+            const auto record = stamp.empty() ? std::string {} : StampRecord(expectedSha256, offset, length);
+            if (!record.empty() && ReadStamp(stamp) == record) {
+                sha256 = expectedSha256;
+                return;
+            }
 
             Sha256Hasher hash;
             std::array<unsigned char, 65536> buffer;
@@ -116,6 +124,9 @@ namespace Ketchup
             sha256 = hash.Finish();
             if (sha256 != expectedSha256) {
                 throw std::invalid_argument("Source SHA-256 mismatch: actual " + sha256);
+            }
+            if (!record.empty()) {
+                WriteStamp(stamp, record);
             }
         }
 
@@ -166,6 +177,51 @@ namespace Ketchup
         static void WindowsError(const char *operation)
         {
             throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), operation);
+        }
+
+        std::string StampRecord(const std::string & expected, uint64_t offset, uint64_t length) const
+        {
+            BY_HANDLE_FILE_INFORMATION info;
+            if (!GetFileInformationByHandle(file.value, &info)) {
+                return {};
+            }
+            const auto join = [](DWORD high, DWORD low) {
+                return std::to_string((uint64_t { high } << 32) | low);
+            };
+            return "KTIMAGE01 " + expected + " " + std::to_string(offset) + " " + std::to_string(length) + " "
+                + join(info.nFileSizeHigh, info.nFileSizeLow) + " "
+                + join(info.ftLastWriteTime.dwHighDateTime, info.ftLastWriteTime.dwLowDateTime) + " "
+                + std::to_string(info.dwVolumeSerialNumber) + " " + join(info.nFileIndexHigh, info.nFileIndexLow)
+                + "\n";
+        }
+
+        static std::string ReadStamp(const std::filesystem::path & stamp)
+        {
+            std::ifstream input(stamp, std::ios::binary);
+            std::string text(256, '\0');
+            input.read(text.data(), static_cast<std::streamsize>(text.size()));
+            text.resize(static_cast<size_t>(input.gcount()));
+            return text;
+        }
+
+        static void WriteStamp(const std::filesystem::path & stamp, const std::string & record)
+        {
+            std::error_code error;
+            std::filesystem::create_directories(stamp.parent_path(), error);
+            const std::filesystem::path pending(stamp.wstring() + L".pending");
+            {
+                std::ofstream output(pending, std::ios::binary | std::ios::trunc);
+                output.write(record.data(), static_cast<std::streamsize>(record.size()));
+                if (!output) {
+                    output.close();
+                    std::filesystem::remove(pending, error);
+                    return;
+                }
+            }
+            std::filesystem::rename(pending, stamp, error);
+            if (error) {
+                std::filesystem::remove(pending, error);
+            }
         }
 
         void ReadExact(void *bytes, DWORD size)

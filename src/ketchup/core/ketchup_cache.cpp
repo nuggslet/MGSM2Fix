@@ -121,7 +121,7 @@ namespace Ketchup::Packages
         if (records > (bytes.size() - at) / 13) {
             throw std::out_of_range("Excessive cached write count");
         }
-        SectorBuilder builder;
+        result.plan.Reserve(bytes.size() - at - static_cast<size_t>(records) * 12, static_cast<size_t>(records));
         uint64_t previousEnd = 0;
         for (uint64_t i = 0; i < records; ++i) {
             const auto offset = number(8), size = number(4);
@@ -129,14 +129,13 @@ namespace Ketchup::Packages
                 || size > imageBytes - offset || size > RawSectorSize - offset % RawSectorSize) {
                 throw std::invalid_argument("Invalid prepared cache write range");
             }
-            builder.AddRaw(offset, bytes.subspan(at, static_cast<size_t>(size)));
+            result.plan.AppendOrdered(offset, bytes.subspan(at, static_cast<size_t>(size)));
             at += static_cast<size_t>(size);
             previousEnd = offset + size;
         }
         if (at != bytes.size()) {
             throw std::invalid_argument("Trailing prepared cache data");
         }
-        result.plan = builder.Finish();
         return result;
     }
 

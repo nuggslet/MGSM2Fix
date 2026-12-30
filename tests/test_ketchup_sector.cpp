@@ -129,6 +129,27 @@ static void TestValidation()
     Require(sector[UINT32_MAX % RawSectorSize] == 1, "Last 32-bit byte was lost");
 }
 
+static void TestOrderedAppend()
+{
+    SectorPlan plan;
+    const std::array<unsigned char, 2> bytes { 1, 2 };
+    plan.AppendOrdered(10, bytes);
+    plan.AppendOrdered(12, bytes);
+    plan.AppendOrdered(RawSectorSize + 4, bytes);
+    Reject<std::invalid_argument>([&] { plan.AppendOrdered(RawSectorSize + 5, bytes); });
+    Reject<std::invalid_argument>([&] { plan.AppendOrdered(3, bytes); });
+    Reject<std::invalid_argument>([&] { plan.AppendOrdered(2 * RawSectorSize - 1, bytes); });
+    Reject<std::invalid_argument>([&] { plan.AppendOrdered(2 * RawSectorSize, {}); });
+    std::vector<std::pair<uint64_t, size_t>> writes;
+    plan.ForEachWrite([&](uint64_t offset, auto data) { writes.push_back({ offset, data.size() }); });
+    Require(writes == std::vector<std::pair<uint64_t, size_t>> { { 10, 4 }, { RawSectorSize + 4, 2 } }
+        && plan.SectorCount() == 2 && plan.ByteCount() == 6, "Ordered writes were not merged into runs");
+    const auto copy = plan;
+    RawSector sector {};
+    Require(copy.Apply(0, sector) && sector[10] == 1 && sector[13] == 2 && sector[14] == 0,
+        "Copied plan differs");
+}
+
 static void TestCacheLifetime()
 {
     SectorBuilder builder;
@@ -357,6 +378,7 @@ int main(int argc, char **argv)
     TestRandomParity();
     TestNativeContinuation();
     TestValidation();
+    TestOrderedAppend();
     TestCacheLifetime();
     TestDiscSessions();
     TestPpf();

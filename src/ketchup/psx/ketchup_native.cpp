@@ -38,10 +38,39 @@ namespace
             if (member.extent.size != uint64_t { profile.sectors } * Ketchup::RawSectorSize) {
                 throw std::invalid_argument("Collection disc extent does not match its verified profile");
             }
+            const auto started = std::chrono::steady_clock::now();
+            const auto stamp = M2Hook::GetInstance().ModuleLocation().parent_path() / L"ketchup-cache" / L"images"
+                / (std::string(profile.hash) + ".verified");
             image = std::make_shared<Ketchup::VerifiedRawImage>(
-                member.container, profile.hash, member.extent.offset, profile.sectors);
+                member.container, profile.hash, member.extent.offset, profile.sectors, stamp);
+            spdlog::info("[Ketchup] Opened the original disc image {} in {:.0f} ms.",
+                std::filesystem::path(profile.filename).string(),
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
         }
         return image;
+    }
+
+    // The emulator reloads each disc straight after its first load, so the last prepared mods are
+    // kept for reuse. The key covers everything the result depends on, as it does for the cache file.
+    struct RememberedBuild
+    {
+        std::string key;
+        Ketchup::Packages::Prepared prepared;
+    };
+    std::optional<RememberedBuild> LastBuild;
+
+    template<class Build>
+    Ketchup::Packages::CachedBuild Remember(const std::string & key, bool prove, Build build)
+    {
+        if (!prove && LastBuild && LastBuild->key == key) {
+            return { LastBuild->prepared, {}, true };
+        }
+        LastBuild.reset();
+        auto result = build();
+        if (!prove) {
+            LastBuild = RememberedBuild { key, result.prepared };
+        }
+        return result;
     }
 
 #ifdef _WIN64
@@ -715,9 +744,15 @@ std::optional<Ketchup::SectorPlan> KetchupNative::PrepareOfficialRam(uint64_t ra
             if (!profile) {
                 throw std::invalid_argument("Official RAM composition requires a verified MGS1 disc");
             }
-            const auto image = CollectionImage(*profile);
-            const StageSource source(image->SectorCount(), [image](uint32_t lba) { return image->Read(lba); }, {});
-            mapping.RequireSource(source, image->SectorCount());
+            // The boot file's place on a verified disc never changes, so it is only located once.
+            static std::set<std::tuple<std::string, uint64_t, uint64_t>> located;
+            if (!located.contains({ profile->hash, ramBase, ramRange })) {
+                const auto image = CollectionImage(*profile);
+                const StageSource source(
+                    image->SectorCount(), [image](uint32_t lba) { return image->Read(lba); }, {});
+                mapping.RequireSource(source, image->SectorCount());
+                located.insert({ profile->hash, ramBase, ramRange });
+            }
             spdlog::debug(
                 "[Ketchup] Mapped {} selected official RAM bytes into the boot-file baseline.", writes.ByteCount());
         }
@@ -1005,10 +1040,12 @@ std::optional<Ketchup::SectorPlan> KetchupNative::PreparePackages(std::vector<Ke
             spdlog::error("[Ketchup] Could not remove incomplete cache file (Windows error {}).", error);
         };
         const bool prove = !M2Config::sKetchupInventoryDirectory.empty();
-        auto build = rebase ? Legacy::BuildOrLoad({}, image->SectorCount(), read, image->Sha256(), baseline, block,
-                                  root / L"ketchup-cache" / L"psx", cleanup, inputs, inventory.identity, prove)
-                            : Packages::BuildOrLoad(inputs, image->SectorCount(), read, baseline, block,
-                                  root / L"ketchup-cache", cleanup, prove);
+        auto build = Remember((rebase ? "legacy " : "package ") + cacheKey, prove, [&] {
+            return rebase ? Legacy::BuildOrLoad({}, image->SectorCount(), read, image->Sha256(), baseline, block,
+                                root / L"ketchup-cache" / L"psx", cleanup, inputs, inventory.identity, prove)
+                          : Packages::BuildOrLoad(inputs, image->SectorCount(), read, baseline, block,
+                                root / L"ketchup-cache", cleanup, prove);
+        });
         const auto buildTime = elapsed();
         std::set<std::string> selectedNames;
         for (const auto & package : inputs.packages) {
@@ -1016,8 +1053,8 @@ std::optional<Ketchup::SectorPlan> KetchupNative::PreparePackages(std::vector<Ke
         }
         ReportOfficialOverlaps(*profile, image, inventory.plan, build.prepared, block, selectedNames,
             (rebase ? root / L"ketchup-cache" / L"psx" : root / L"ketchup-cache") / (cacheKey + ".overlaps"), build.hit);
-        spdlog::debug("[Ketchup] Package preparation took {:.0f} ms to check the disc, {:.0f} ms to read packages, "
-                      "{:.0f} ms to {} and {:.0f} ms to compare with official patches.",
+        spdlog::info("[Ketchup] Mod preparation took {:.0f} ms to open the disc, {:.0f} ms to read packages, "
+                     "{:.0f} ms to {} and {:.0f} ms to compare with official patches.",
             imageTime, loadTime, buildTime, build.hit ? "load the cache" : "build", elapsed());
         if (!M2Config::sKetchupInventoryDirectory.empty() && build.proof.SectorCount()
             && !pending->proof.Include(build.proof)) {
@@ -1127,11 +1164,13 @@ std::optional<Ketchup::SectorPlan> KetchupNative::PrepareLegacy(
             spdlog::error("[Ketchup] Could not remove incomplete cache file (Windows error {}).", error);
         };
         const bool prove = !M2Config::sKetchupInventoryDirectory.empty();
-        auto build = ppfBaseline
-            ? Packages::BuildOrLoad(
-                  packageInputs, image->SectorCount(), read, baseline, block, directory, cleanup, prove)
-            : Legacy::BuildOrLoad(inputs, image->SectorCount(), read, image->Sha256(), baseline, block,
-                  directory / L"psx", cleanup, packageInputs, inventory.identity, prove);
+        auto build = Remember((ppfBaseline ? "package " : "legacy ") + key, prove, [&] {
+            return ppfBaseline
+                ? Packages::BuildOrLoad(
+                      packageInputs, image->SectorCount(), read, baseline, block, directory, cleanup, prove)
+                : Legacy::BuildOrLoad(inputs, image->SectorCount(), read, image->Sha256(), baseline, block,
+                      directory / L"psx", cleanup, packageInputs, inventory.identity, prove);
+        });
         if (ppfBaseline) {
             SectorBuilder output;
             baselineWrites.ForEachWrite([&](uint64_t offset, auto bytes) { output.AddRaw(offset, bytes); });

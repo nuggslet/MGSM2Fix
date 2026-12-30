@@ -4,6 +4,8 @@
 #include "ketchup_resource_fixture.h"
 #include "ketchup_source_fixture.h"
 
+#include <chrono>
+#include <fstream>
 #include <iostream>
 #include <memory>
 
@@ -435,6 +437,27 @@ static void TestVerifiedFile()
         if (writable != INVALID_HANDLE_VALUE) CloseHandle(writable);
         Require(writable == INVALID_HANDLE_VALUE, "Source can be modified while verified reader is alive");
         Reject<std::out_of_range>([&] { image.Read(1); });
+    }
+    {
+        const auto stamp = std::filesystem::temp_directory_path() / L"ketchup-image-test.verified";
+        std::filesystem::remove(stamp);
+        { VerifiedRawImage image(temporary.path, expected, 0, {}, stamp); }
+        Require(std::filesystem::exists(stamp), "Verified image stamp was not written");
+        const auto written = std::filesystem::last_write_time(temporary.path);
+        const auto poke = [&](char value) {
+            std::fstream file(temporary.path, std::ios::in | std::ios::out | std::ios::binary);
+            file.put(value);
+        };
+        poke(1);
+        std::filesystem::last_write_time(temporary.path, written);
+        {
+            VerifiedRawImage image(temporary.path, expected, 0, {}, stamp);
+            Require(image.Read(0)[0] == 1, "Unchanged image identity was hashed again");
+        }
+        std::filesystem::last_write_time(temporary.path, written + std::chrono::seconds(1));
+        Reject<std::invalid_argument>([&] { VerifiedRawImage image(temporary.path, expected, 0, {}, stamp); });
+        poke(0);
+        std::filesystem::remove(stamp);
     }
     Reject<std::invalid_argument>([&] { VerifiedRawImage image(temporary.path, std::string(64, '0')); });
     Reject<std::invalid_argument>([&] { VerifiedRawImage image(temporary.path, "invalid"); });
