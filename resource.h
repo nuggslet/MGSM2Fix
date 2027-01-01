@@ -8,7 +8,7 @@
 
 #define VERSION_MAJOR     4
 #define VERSION_MINOR     0
-#define VERSION_PATCH     6
+#define VERSION_PATCH     7
 
 #define STRINGIFY_HELPER(x) #x
 #define STRINGIFY(x) STRINGIFY_HELPER(x)
@@ -26,7 +26,7 @@
 #define ORIGINAL_FILENAME FIX_NAME ".asi"
 #define PRODUCT_VERSION   VERSION_STRING
 #define FILE_VERSION      VERSION_STRING
-#define LEGAL_COPYRIGHT   "(C) 2023-2026 nuggslet. Licensed under the MIT License."
+#define LEGAL_COPYRIGHT   "(C) 2023-2027 nuggslet. Licensed under the MIT License."
 #define LEGAL_TRADEMARKS  ""
 #define COMMENTS          ""
 
